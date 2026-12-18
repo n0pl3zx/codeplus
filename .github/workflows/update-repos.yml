@@ -1,0 +1,40 @@
+name: Auto-update repository data
+
+# Автообновление снимка репозиториев: каждые 6 часов скрипт тянет свежие
+# данные с GitHub API и коммитит обновлённый data.js (если что-то изменилось).
+# Вручную можно запустить на вкладке Actions -> Run workflow.
+
+on:
+  schedule:
+    - cron: "23 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-repos
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch fresh repository data
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: python3 scripts/update_repos.py
+
+      - name: Commit updated data.js
+        run: |
+          if git diff --quiet -- data.js; then
+            echo "data.js не изменился — коммит не нужен."
+            exit 0
+          fi
+          git config user.name "codeplus-bot"
+          git config user.email "codeplus-bot@users.noreply.github.com"
+          git add data.js
+          git commit -m "chore: auto-update repository data [skip ci]"
+          git push

@@ -1,0 +1,44 @@
+{
+  "mine_owner": "n0pl3zx",
+  "exclude_repos": ["n0pl3zx/codeplus"],
+  "mine_categories": {
+    "n0pl3zx/gamedir": "Игры и движки",
+    "n0pl3zx/coded": "Веб и фронтенд",
+    "n0pl3zx/iskra_beta": "Инструменты",
+    "n0pl3zx/vpn-t3sahur": "Безопасность и сеть"
+  },
+  "mine_default_category": "Инструменты",
+  "mine_notes": {
+    "n0pl3zx/gamedir": "Мой каталог игр GameDir.",
+    "n0pl3zx/coded": "Мой проект новостей пентеста и хакинга.",
+    "n0pl3zx/iskra_beta": "Мой Rust-проект в стадии бета.",
+    "n0pl3zx/vpn-t3sahur": "Мой VPN-проект."
+  },
+  "repos": [
+    { "full_name": "facebook/react", "category": "Веб и фронтенд", "note": "Декларативная библиотека для интерфейсов от Meta — стандарт веб-фронтенда." },
+    { "full_name": "vercel/next.js", "category": "Веб и фронтенд", "note": "React-фреймворк с SSR, роутингом и сборкой от Vercel." },
+    { "full_name": "vitejs/vite", "category": "Веб и фронтенд", "note": "Сверхбыстрый dev-сервер и сборщик для современного веба." },
+    { "full_name": "tailwindlabs/tailwindcss", "category": "Веб и фронтенд", "note": "Utility-first CSS: стили прямо в разметке, без кастомных классов." },
+    { "full_name": "fastapi/fastapi", "category": "Веб и фронтенд", "note": "Асинхронный Python API-фреймворк на Starlette и Pydantic." },
+    { "full_name": "django/django", "category": "Веб и фронтенд", "note": "Полноценный Python-фреймворк «батарейки включены» для веба." },
+    { "full_name": "ollama/ollama", "category": "ИИ и ML", "note": "Запуск локальных LLM одной командой: Llama, Mistral, Gemma и другие." },
+    { "full_name": "langchain-ai/langchain", "category": "ИИ и ML", "note": "Фреймворк для цепочек и агентов поверх языковых моделей." },
+    { "full_name": "huggingface/transformers", "category": "ИИ и ML", "note": "Модели NLP, компьютерного зрения и аудио от Hugging Face в одном API." },
+    { "full_name": "pytorch/pytorch", "category": "ИИ и ML", "note": "Тензорный движок машинного обучения от Meta с гибким autograd." },
+    { "full_name": "langgenius/dify", "category": "ИИ и ML", "note": "Платформа для создания LLM-приложений, агентов и чат-ботов." },
+    { "full_name": "cli/cli", "category": "Инструменты", "note": "Официальный GitHub CLI: репозитории, pull request и релизы из терминала." },
+    { "full_name": "astral-sh/uv", "category": "Инструменты", "note": "Молниеносный менеджер Python-пакетов и окружений на Rust." },
+    { "full_name": "neovim/neovim", "category": "Инструменты", "note": "Современный форк Vim с Lua API и мощными расширениями." },
+    { "full_name": "junegunn/fzf", "category": "Инструменты", "note": "Нечёткий поиск по файлам и спискам прямо в терминале." },
+    { "full_name": "oven-sh/bun", "category": "Инструменты", "note": "Рантайм JavaScript/TypeScript с бандлером и пакетным менеджером в одном бинарнике." },
+    { "full_name": "godotengine/godot", "category": "Игры и движки", "note": "Свободный игровой движок с открытым скриптовым языком GDScript." },
+    { "full_name": "bevyengine/bevy", "category": "Игры и движки", "note": "Data-driven игровой движок на Rust с ECS-архитектурой." },
+    { "full_name": "raysan5/raylib", "category": "Игры и движки", "note": "Простая C-библиотека для 2D/3D игр и графики." },
+    { "full_name": "rust-lang/rust", "category": "Языки и системы", "note": "Язык программирования: скорость C и безопасность без сборщика мусора." },
+    { "full_name": "python/cpython", "category": "Языки и системы", "note": "Эталонная реализация Python — сам интерпретатор языка." },
+    { "full_name": "torvalds/linux", "category": "Языки и системы", "note": "Ядро Linux — система, на которой работает большая часть интернета." },
+    { "full_name": "sqlmapproject/sqlmap", "category": "Безопасность и сеть", "note": "Автоматический поиск и эксплуатация SQL-инъекций для пентеста." },
+    { "full_name": "owasp-amass/amass", "category": "Безопасность и сеть", "note": "OSINT-инструмент разведки доменов и сетевой инфраструктуры от OWASP." },
+    { "full_name": "nmap/nmap", "category": "Безопасность и сеть", "note": "Сканер сети и портов — классика мира сетевой безопасности." }
+  ]
+}

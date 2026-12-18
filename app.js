@@ -1,0 +1,780 @@
+/* CodePlus — каталог репозиториев GitHub: живые данные API + автообновление */
+(function () {
+  "use strict";
+
+  var API = "https://api.github.com";
+  var MINE_OWNER = "n0pl3zx";
+  var CACHE_TTL_MS = 30 * 60 * 1000;      // кэш живых данных в localStorage
+  var AUTO_REFRESH_MS = 15 * 60 * 1000;   // фоновое автообновление вкладки
+
+  var LS = {
+    fav: "codeplus.favorites.v1",
+    custom: "codeplus.custom.v1",
+    cache: "codeplus.cache.v1",
+    theme: "codeplus.theme.v1",
+    view: "codeplus.view.v1",
+    sort: "codeplus.sort.v1"
+  };
+
+  var LANG_COLORS = {
+    JavaScript: "#f1e05a", TypeScript: "#3178c6", Python: "#3572A5", Rust: "#dea584",
+    Go: "#00add8", C: "#555555", "C++": "#f34b7d", "C#": "#178600", Java: "#b07219",
+    Ruby: "#701516", PHP: "#4F5D95", CSS: "#663399", HTML: "#e34c26", Shell: "#89e051",
+    Lua: "#000080", Swift: "#F05138", Kotlin: "#A97BFF", Dart: "#00B4AB", Vue: "#41b883",
+    Svelte: "#ff3e00", Zig: "#ec915c", Haskell: "#5e5086", Scala: "#c22d40", Perl: "#0298b1",
+    R: "#198CE7", Julia: "#a270ba", Elixir: "#6e4a7e", Erlang: "#B83998", Vue: "#41b883",
+    "Vim Script": "#199f4b", Dockerfile: "#384d54", Makefile: "#427819", Jupyter: "#DA5B0B"
+  };
+
+  /* ---------------- helpers ---------------- */
+  function $(sel, root) { return (root || document).querySelector(sel); }
+  function $all(sel, root) { return Array.prototype.slice.call((root || document).querySelectorAll(sel)); }
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+  function norm(s) { return String(s || "").toLowerCase().replace(/ё/g, "е"); }
+  function fmt(n) {
+    n = Number(n) || 0;
+    if (n >= 1000) {
+      var v = n / 1000;
+      return (v >= 100 ? Math.round(v) : v.toFixed(1).replace(/\.0$/, "")) + "k";
+    }
+    return String(n);
+  }
+  function fmtFull(n) { return (Number(n) || 0).toLocaleString("ru-RU"); }
+  function plural(n, one, few, many) {
+    var m10 = n % 10, m100 = n % 100;
+    if (m10 === 1 && m100 !== 11) return one;
+    if (m10 >= 2 && m10 <= 4 && (m100 < 12 || m100 > 14)) return few;
+    return many;
+  }
+  function timeAgo(iso) {
+    if (!iso) return "—";
+    var diff = Date.now() - new Date(iso).getTime();
+    if (isNaN(diff) || diff < 0) diff = 0;
+    var sec = Math.floor(diff / 1000);
+    if (sec < 45) return "только что";
+    var min = Math.floor(sec / 60);
+    if (min < 60) return min + " " + plural(min, "минуту", "минуты", "минут") + " назад";
+    var h = Math.floor(min / 60);
+    if (h < 24) return h + " " + plural(h, "час", "часа", "часов") + " назад";
+    var d = Math.floor(h / 24);
+    if (d < 30) return d + " " + plural(d, "день", "дня", "дней") + " назад";
+    var mo = Math.floor(d / 30);
+    if (mo < 12) return mo + " " + plural(mo, "месяц", "месяца", "месяцев") + " назад";
+    var y = Math.floor(d / 365);
+    return y + " " + plural(y, "год", "года", "лет") + " назад";
+  }
+  function fmtDate(iso) {
+    if (!iso) return "—";
+    try { return new Date(iso).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }); }
+    catch (e) { return iso.slice(0, 10); }
+  }
+  function fmtSizeKB(kb) {
+    kb = Number(kb) || 0;
+    if (kb < 1024) return kb + " КБ";
+    if (kb < 1024 * 1024) return (kb / 1024).toFixed(1).replace(/\.0$/, "") + " МБ";
+    return (kb / 1024 / 1024).toFixed(2) + " ГБ";
+  }
+  function langColor(lang) { return LANG_COLORS[lang] || "#8b949e"; }
+  function storeGet(key, fallback) {
+    try { var v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); }
+    catch (e) { return fallback; }
+  }
+  function storeSet(key, val) { try { localStorage.setItem(key, JSON.stringify(val)); } catch (e) {} }
+
+  function toast(msg, isError) {
+    var box = $("#toasts");
+    var el = document.createElement("div");
+    el.className = "toast" + (isError ? " error" : "");
+    el.textContent = msg;
+    box.appendChild(el);
+    setTimeout(function () { el.remove(); }, 3400);
+  }
+
+  function copyText(text, okMsg) {
+    function done() { toast(okMsg || "Скопировано в буфер обмена"); }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); });
+    } else { fallbackCopy(text); done(); }
+  }
+  function fallbackCopy(text) {
+    var ta = document.createElement("textarea");
+    ta.value = text; ta.style.position = "fixed"; ta.style.opacity = "0";
+    document.body.appendChild(ta); ta.select();
+    try { document.execCommand("copy"); } catch (e) {}
+    ta.remove();
+  }
+
+  /* ---------------- state ---------------- */
+  var fallbackRepos = (window.CODEPLUS_FALLBACK || []).slice();
+  var customRepos = storeGet(LS.custom, []);            // добавленные пользователем (slim-объекты)
+  var favorites = new Set(storeGet(LS.fav, []));
+  var liveCache = storeGet(LS.cache, null);             // {ts, map:{full_name: slim}}
+  var liveStatus = "snapshot";                          // snapshot | live | partial
+  var lastLiveTs = liveCache && liveCache.ts ? liveCache.ts : 0;
+
+  var state = {
+    q: "", cat: "Все", lang: "Все языки", sort: storeGet(LS.sort, "stars"),
+    favOnly: false, view: storeGet(LS.view, "grid")
+  };
+
+  var CATEGORIES = ["Веб и фронтенд", "ИИ и ML", "Инструменты", "Игры и движки", "Языки и системы", "Безопасность и сеть"];
+
+  function slimFromApi(d, category, note, isMine) {
+    var lic = d.license || null;
+    return {
+      name: d.name, full_name: d.full_name, description: d.description, html_url: d.html_url,
+      clone_url: d.clone_url, homepage: d.homepage, language: d.language, topics: d.topics || [],
+      stargazers_count: d.stargazers_count || 0, forks_count: d.forks_count || 0,
+      watchers_count: d.watchers_count || 0, open_issues_count: d.open_issues_count || 0,
+      size: d.size || 0, license: lic ? { key: lic.key, name: lic.name } : null,
+      default_branch: d.default_branch, created_at: d.created_at, pushed_at: d.pushed_at,
+      updated_at: d.updated_at, archived: !!d.archived, fork: !!d.fork,
+      owner_avatar: d.owner && d.owner.avatar_url, owner_login: d.owner && d.owner.login,
+      category: category || "Инструменты", note: note || "",
+      is_mine: typeof isMine === "boolean" ? isMine : ((d.owner && d.owner.login) === MINE_OWNER)
+    };
+  }
+
+  /* База: встроенный снимок + пользовательские. Поверх — живой кэш. */
+  function getRepos() {
+    var byFull = new Map();
+    fallbackRepos.concat(customRepos).forEach(function (r) { if (r && r.full_name) byFull.set(r.full_name.toLowerCase(), r); });
+    if (liveCache && liveCache.map) {
+      Object.keys(liveCache.map).forEach(function (k) {
+        var live = liveCache.map[k];
+        var base = byFull.get(k.toLowerCase());
+        if (base && live) {
+          byFull.set(k.toLowerCase(), Object.assign({}, base, live, {
+            category: base.category, note: base.note, is_mine: base.is_mine
+          }));
+        }
+      });
+    }
+    return Array.from(byFull.values());
+  }
+
+  /* ---------------- live update (auto) ---------------- */
+  var refreshing = false;
+  function apiJson(path) {
+    return fetch(API + path, { headers: { "Accept": "application/vnd.github+json" } })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+  }
+
+  function refreshLive(force, silent) {
+    if (refreshing) return Promise.resolve();
+    var now = Date.now();
+    if (!force && liveCache && now - liveCache.ts < CACHE_TTL_MS) return Promise.resolve();
+    refreshing = true;
+    var btn = $("#refreshBtn");
+    if (btn) btn.disabled = true;
+
+    var targets = getRepos();
+    var results = {};
+    var queue = targets.slice();
+    var ok = 0, fail = 0;
+
+    function worker() {
+      var repo = queue.shift();
+      if (!repo) return Promise.resolve();
+      return apiJson("/repos/" + repo.full_name)
+        .then(function (d) {
+          results[repo.full_name.toLowerCase()] = slimFromApi(d, repo.category, repo.note, repo.is_mine);
+          ok++;
+        })
+        .catch(function () { fail++; })
+        .then(worker);
+    }
+    var workers = [];
+    for (var i = 0; i < 6; i++) workers.push(worker());
+
+    return Promise.all(workers).then(function () {
+      refreshing = false;
+      if (btn) btn.disabled = false;
+      if (ok > 0) {
+        liveCache = { ts: Date.now(), map: Object.assign({}, (liveCache && liveCache.map) || {}, results) };
+        lastLiveTs = liveCache.ts;
+        storeSet(LS.cache, liveCache);
+        liveStatus = fail ? "partial" : "live";
+        // обновить и пользовательские записи свежим снимком
+        customRepos = customRepos.map(function (r) { return results[r.full_name.toLowerCase()] || r; });
+        storeSet(LS.custom, customRepos);
+      } else {
+        liveStatus = "snapshot";
+      }
+      renderAll();
+      if (!silent) {
+        if (ok > 0) toast("Данные обновлены с GitHub API: " + ok + " репозиториев" + (fail ? ", ошибок: " + fail : ""));
+        else toast("GitHub API недоступен — показан встроенный снимок", true);
+      }
+    });
+  }
+
+  /* ---------------- filtering / sorting ---------------- */
+  function getFiltered(repos) {
+    var q = norm(state.q);
+    var list = repos.filter(function (r) {
+      if (state.cat !== "Все" && r.category !== state.cat) return false;
+      if (state.lang !== "Все языки" && r.language !== state.lang) return false;
+      if (state.favOnly && !favorites.has(r.full_name)) return false;
+      if (!q) return true;
+      var hay = norm([r.full_name, r.name, r.description, r.note, r.language, r.category, (r.topics || []).join(" ")].join(" "));
+      return hay.indexOf(q) !== -1;
+    });
+    var by = {
+      stars: function (a, b) { return (b.stargazers_count || 0) - (a.stargazers_count || 0); },
+      forks: function (a, b) { return (b.forks_count || 0) - (a.forks_count || 0); },
+      updated: function (a, b) { return new Date(b.updated_at || 0) - new Date(a.updated_at || 0); },
+      created: function (a, b) { return new Date(b.created_at || 0) - new Date(a.created_at || 0); },
+      name: function (a, b) { return a.full_name.localeCompare(b.full_name); }
+    };
+    list.sort(by[state.sort] || by.stars);
+    return list;
+  }
+
+  /* ---------------- rendering: cards ---------------- */
+  var ICON_STAR = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.613a.75.75 0 0 1 .416 1.28l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.37a.75.75 0 0 1 .416-1.28l4.21-.61L7.327.668A.75.75 0 0 1 8 .25Z"/></svg>';
+  var ICON_FORK = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M5 5.372v.878c0 .414.336.75.75.75h4.5a.75.75 0 0 0 .75-.75v-.878a2.25 2.25 0 1 1 1.5 0v.878a2.25 2.25 0 0 1-2.25 2.25h-1.5v2.128a2.251 2.251 0 1 1-1.5 0V8.5h-1.5A2.25 2.25 0 0 1 3.5 6.25v-.878a2.25 2.25 0 1 1 1.5 0ZM5 3.25a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm6.75.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Zm-3 8.75a.75.75 0 1 0 0-1.5.75.75 0 0 0 0 1.5Z"/></svg>';
+  var ICON_EYE = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 2c1.981 0 3.671.992 4.933 2.078 1.27 1.091 2.187 2.345 2.637 3.383a1.085 1.085 0 0 1 0 .878c-.45 1.038-1.367 2.292-2.637 3.383C11.671 12.808 9.981 13.8 8 13.8c-1.981 0-3.671-.992-4.933-2.078C1.797 10.63.88 9.376.43 8.339a1.085 1.085 0 0 1 0-.878C.88 6.423 1.797 5.169 3.067 4.078 4.329 2.992 6.019 2 8 2ZM1.679 7.932a.75.75 0 0 0 0 .136c.11.323.567 1.05 1.37 1.74C4.215 10.784 6.012 12.3 8 12.3c1.988 0 3.785-1.516 4.951-2.492.802-.69 1.26-1.417 1.37-1.74a.75.75 0 0 0 0-.136c-.11-.323-.567-1.05-1.37-1.74C11.785 5.216 9.988 3.7 8 3.7c-1.988 0-3.785 1.516-4.951 2.492-.802.69-1.26 1.417-1.37 1.74ZM8 10a2 2 0 1 1-.001-3.999A2 2 0 0 1 8 10Z"/></svg>';
+  var ICON_ISSUE = '<svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 9.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Z"/><path fill="currentColor" d="M8 0a8 8 0 1 1 0 16A8 8 0 0 1 8 0ZM1.5 8a6.5 6.5 0 1 0 13 0 6.5 6.5 0 0 0-13 0Z"/></svg>';
+
+  function topicsHtml(topics, limit) {
+    if (!topics || !topics.length) return "";
+    var shown = topics.slice(0, limit || 4);
+    var html = shown.map(function (t) { return '<span class="topic">' + esc(t) + "</span>"; }).join("");
+    if (topics.length > shown.length) html += '<span class="topic more">+' + (topics.length - shown.length) + "</span>";
+    return '<div class="topics">' + html + "</div>";
+  }
+
+  function cardHtml(r) {
+    var isFav = favorites.has(r.full_name);
+    var parts = String(r.full_name || "").split("/");
+    var owner = parts[0] || "", repo = parts[1] || r.name || "";
+    var desc = r.note || r.description || "Без описания";
+    var altDesc = (r.note && r.description && r.note !== r.description)
+      ? '<p class="card-desc-en" title="' + esc(r.description) + '">' + esc(r.description) + "</p>" : "";
+    return (
+      '<article class="repo-card" data-full="' + esc(r.full_name) + '" tabindex="0" role="button" aria-label="Открыть детали ' + esc(r.full_name) + '">' +
+        '<div class="card-main">' +
+          '<div class="card-top">' +
+            (r.owner_avatar ? '<img class="card-avatar" src="' + esc(r.owner_avatar) + '&s=64" alt="" loading="lazy" width="30" height="30">' : "") +
+            '<h3 class="card-title"><a href="' + esc(r.html_url) + '" target="_blank" rel="noopener noreferrer" data-stop><span class="owner">' + esc(owner) + '</span> / ' + esc(repo) + "</a></h3>" +
+            '<div class="card-badges">' +
+              (r.is_mine ? '<span class="badge mine">мой</span>' : "") +
+              '<span class="badge cat">' + esc(r.category) + "</span>" +
+              '<button type="button" class="fav-btn' + (isFav ? " is-fav" : "") + '" data-fav="' + esc(r.full_name) + '" aria-pressed="' + isFav + '" title="' + (isFav ? "Убрать из избранного" : "В избранное") + '">' + ICON_STAR + "</button>" +
+            "</div>" +
+          "</div>" +
+          '<p class="card-desc">' + esc(desc) + "</p>" + altDesc +
+          topicsHtml(r.topics) +
+        "</div>" +
+        '<div class="card-foot">' +
+          (r.language ? '<span class="stat"><span class="lang-dot" style="background:' + langColor(r.language) + '"></span>' + esc(r.language) + "</span>" : "") +
+          '<span class="stat" title="' + fmtFull(r.stargazers_count) + " звёзд\">" + ICON_STAR + fmt(r.stargazers_count) + "</span>" +
+          '<span class="stat" title="' + fmtFull(r.forks_count) + " форков\">" + ICON_FORK + fmt(r.forks_count) + "</span>" +
+          (r.archived ? '<span class="badge">архив</span>' : "") +
+          '<span class="stat updated" title="' + esc(fmtDate(r.updated_at)) + '">обновлён ' + esc(timeAgo(r.updated_at)) + "</span>" +
+        "</div>" +
+      "</article>"
+    );
+  }
+
+  function renderCatalog(repos) {
+    var filtered = getFiltered(repos);
+    var grid = $("#repoGrid");
+    grid.className = "repo-grid" + (state.view === "list" ? " is-list" : "");
+    grid.innerHTML = filtered.map(cardHtml).join("");
+    $("#emptyState").hidden = filtered.length > 0;
+
+    var parts = ["Показано " + filtered.length + " из " + repos.length];
+    if (liveStatus === "live") parts.push("данные GitHub API · " + timeAgo(new Date(lastLiveTs).toISOString()));
+    else if (liveStatus === "partial") parts.push("частично обновлено с GitHub API");
+    else parts.push("встроенный снимок (автообновление при доступе к API)");
+    $("#resultsMeta").textContent = parts.join(" · ");
+
+    // live-индикатор в hero
+    var dot = $("#liveDot"), txt = $("#liveStatus");
+    if (liveStatus === "live" || liveStatus === "partial") {
+      dot.classList.add("ok");
+      txt.textContent = "Сборник репозиториев · обновлено " + timeAgo(new Date(lastLiveTs).toISOString());
+    } else {
+      dot.classList.remove("ok");
+      txt.textContent = "Сборник репозиториев · живые данные GitHub API";
+    }
+  }
+
+  function renderMine(repos) {
+    var mine = repos.filter(function (r) { return r.is_mine; })
+      .sort(function (a, b) { return (b.stargazers_count || 0) - (a.stargazers_count || 0) || new Date(b.pushed_at || 0) - new Date(a.pushed_at || 0); });
+    $("#mineGrid").innerHTML = mine.length ? mine.map(function (r) {
+      var parts = String(r.full_name).split("/");
+      return (
+        '<article class="mine-card repo-card-sm" data-full="' + esc(r.full_name) + '" tabindex="0" role="button" aria-label="Открыть ' + esc(r.full_name) + '">' +
+          '<h3><a href="' + esc(r.html_url) + '" target="_blank" rel="noopener noreferrer" data-stop><span style="color:var(--muted);font-weight:500">' + esc(parts[0]) + "</span> / " + esc(parts[1] || "") + "</a></h3>" +
+          "<p>" + esc(r.note || r.description || "Без описания") + "</p>" +
+          '<div class="card-foot">' +
+            (r.language ? '<span class="stat"><span class="lang-dot" style="background:' + langColor(r.language) + '"></span>' + esc(r.language) + "</span>" : "") +
+            '<span class="stat" title="' + fmtFull(r.stargazers_count) + '">' + ICON_STAR + fmt(r.stargazers_count) + "</span>" +
+            '<span class="stat" title="' + fmtFull(r.forks_count) + '">' + ICON_FORK + fmt(r.forks_count) + "</span>" +
+            '<span class="stat updated">обновлён ' + esc(timeAgo(r.pushed_at || r.updated_at)) + "</span>" +
+          "</div>" +
+        "</article>"
+      );
+    }).join("") : '<p style="color:var(--muted)">Проекты не загрузились — попробуйте обновить страницу.</p>';
+  }
+
+  function renderHeroStats(repos) {
+    var stars = repos.reduce(function (s, r) { return s + (Number(r.stargazers_count) || 0); }, 0);
+    var langs = new Set(repos.map(function (r) { return r.language; }).filter(Boolean)).size;
+    var cats = new Set(repos.map(function (r) { return r.category; }).filter(Boolean)).size;
+    animateNumber($('[data-stat="count"]'), repos.length);
+    animateNumber($('[data-stat="stars"]'), stars, true);
+    animateNumber($('[data-stat="langs"]'), langs);
+    animateNumber($('[data-stat="cats"]'), cats);
+  }
+  function animateNumber(el, target, compact) {
+    if (!el) return;
+    var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduced) { el.textContent = compact ? fmt(target) : fmtFull(target); return; }
+    var start = null;
+    function step(ts) {
+      if (!start) start = ts;
+      var p = Math.min(1, (ts - start) / 900);
+      var v = Math.round(target * (1 - Math.pow(1 - p, 3)));
+      el.textContent = compact ? fmt(v) : fmtFull(v);
+      if (p < 1) requestAnimationFrame(step);
+    }
+    requestAnimationFrame(step);
+  }
+
+  function renderCatPills(repos) {
+    var counts = { "Все": repos.length };
+    repos.forEach(function (r) { counts[r.category] = (counts[r.category] || 0) + 1; });
+    var cats = ["Все"].concat(CATEGORIES.filter(function (c) { return counts[c]; }));
+    Object.keys(counts).forEach(function (c) { if (cats.indexOf(c) === -1 && c !== "Все") cats.push(c); });
+    $("#catPills").innerHTML = cats.map(function (c) {
+      return '<button type="button" role="tab" class="cat-pill' + (state.cat === c ? " is-active" : "") + '" data-cat="' + esc(c) + '" aria-selected="' + (state.cat === c) + '">' + esc(c) + '<span class="count">' + counts[c] + "</span></button>";
+    }).join("");
+  }
+
+  function renderLangFilter(repos) {
+    var counts = {};
+    repos.forEach(function (r) { if (r.language) counts[r.language] = (counts[r.language] || 0) + 1; });
+    var langs = Object.keys(counts).sort(function (a, b) { return counts[b] - counts[a] || a.localeCompare(b); });
+    var sel = $("#langFilter");
+    var current = state.lang;
+    sel.innerHTML = '<option>Все языки</option>' + langs.map(function (l) {
+      return '<option value="' + esc(l) + '"' + (l === current ? " selected" : "") + ">" + esc(l) + " (" + counts[l] + ")</option>";
+    }).join("");
+    if (langs.indexOf(current) === -1) { state.lang = "Все языки"; sel.value = "Все языки"; }
+    else sel.value = current;
+  }
+
+  function renderFavCount() { $("#favCount").textContent = favorites.size; }
+
+  function renderCustomList() {
+    var box = $("#customList");
+    if (!customRepos.length) {
+      box.innerHTML = '<div class="custom-empty">Пока нет добавленных вручную репозиториев</div>';
+      return;
+    }
+    box.innerHTML = customRepos.map(function (r) {
+      return '<div class="custom-item">' +
+        (r.owner_avatar ? '<img src="' + esc(r.owner_avatar) + '&s=48" alt="" loading="lazy">' : "") +
+        '<span class="grow-name"><a href="' + esc(r.html_url) + '" target="_blank" rel="noopener noreferrer">' + esc(r.full_name) + "</a> · " + esc(r.category) + "</span>" +
+        '<button type="button" data-remove="' + esc(r.full_name) + '" title="Убрать из сборника">Удалить</button></div>';
+    }).join("");
+  }
+
+  function renderAll() {
+    var repos = getRepos();
+    renderCatPills(repos);
+    renderLangFilter(repos);
+    renderCatalog(repos);
+    renderMine(repos);
+    renderHeroStats(repos);
+    renderFavCount();
+    renderCustomList();
+  }
+
+  /* ---------------- drawer (details) ---------------- */
+  var drawer = $("#drawer"), overlay = $("#drawerOverlay"), drawerBody = $("#drawerBody");
+  var lastFocus = null;
+
+  function openDrawer(fullName) {
+    var repos = getRepos();
+    var r = null;
+    repos.forEach(function (x) { if (x.full_name === fullName) r = x; });
+    if (!r) return;
+    lastFocus = document.activeElement;
+    var isFav = favorites.has(r.full_name);
+    var parts = String(r.full_name).split("/");
+    $("#drawerCategory").textContent = r.category + (r.is_mine ? " · мой проект" : "");
+
+    drawerBody.innerHTML =
+      '<div class="d-title">' +
+        (r.owner_avatar ? '<img src="' + esc(r.owner_avatar) + '&s=128" alt="">' : "") +
+        '<div><h3 id="drawerTitle"><span class="owner">' + esc(parts[0]) + "</span> / " + esc(parts[1] || "") + "</h3>" +
+        '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:5px"><span class="badge">публичный</span>' +
+        (r.fork ? '<span class="badge">форк</span>' : "") + (r.archived ? '<span class="badge">архив</span>' : "") +
+        (r.language ? '<span class="badge"><span class="lang-dot" style="background:' + langColor(r.language) + ';vertical-align:-1px"></span> ' + esc(r.language) + "</span>" : "") +
+        "</div></div>" +
+      "</div>" +
+      (r.note ? '<p class="d-desc"><strong>' + esc(r.note) + "</strong></p>" : "") +
+      (r.description ? '<p class="d-desc">' + esc(r.description) + "</p>" : "") +
+      (r.homepage ? '<p class="d-homepage">Сайт проекта: <a href="' + esc(r.homepage) + '" target="_blank" rel="noopener noreferrer">' + esc(r.homepage) + "</a></p>" : "") +
+      topicsHtml(r.topics, 12) +
+      '<div class="d-actions">' +
+        '<a class="btn btn-primary" href="' + esc(r.html_url) + '" target="_blank" rel="noopener noreferrer">Открыть на GitHub ↗</a>' +
+        '<a class="btn" href="' + esc(r.html_url) + '/stargazers" target="_blank" rel="noopener noreferrer">' + ICON_STAR + " Поставить звезду</a>" +
+        '<button type="button" class="btn" data-drawer-fav="' + esc(r.full_name) + '" aria-pressed="' + isFav + '">' + ICON_STAR + (isFav ? " В избранном" : " В избранное") + "</button>" +
+      "</div>" +
+      '<div class="clone-box"><div class="clone-head"><span style="font-weight:700">Клонировать</span>' +
+        '<div class="seg" role="group" aria-label="Тип URL"><button type="button" data-clone-mode="https" class="is-active">HTTPS</button><button type="button" data-clone-mode="ssh">SSH</button></div>' +
+        '<span style="margin-left:auto;color:var(--muted);font-size:12px">git clone</span></div>' +
+        '<div class="clone-row"><code id="cloneCmd">' + esc(r.clone_url || ("https://github.com/" + r.full_name + ".git")) + '</code>' +
+        '<button type="button" class="btn btn-sm" id="copyCloneBtn">Копировать</button></div></div>' +
+      '<div class="d-stats">' +
+        dStat(fmt(r.stargazers_count), "звёзд", fmtFull(r.stargazers_count)) +
+        dStat(fmt(r.forks_count), "форков", fmtFull(r.forks_count)) +
+        dStat(fmt(r.watchers_count), "наблюдателей", fmtFull(r.watchers_count)) +
+        dStat(fmt(r.open_issues_count), "открытых issues", fmtFull(r.open_issues_count)) +
+        dStat(fmtSizeKB(r.size), "размер", "размер репозитория") +
+        dStat(r.license ? esc(r.license.name || r.license.key) : "—", "лицензия", "") +
+      "</div>" +
+      '<section class="d-section"><h4>Языки</h4><div id="dLangs"><div class="skel-line" style="width:72%"></div><div class="skel-line" style="width:48%"></div></div></section>' +
+      '<section class="d-section"><h4>Топ контрибьюторов</h4><div id="dContribs"><div class="skel-line" style="width:60%"></div></div></section>' +
+      '<section class="d-section"><h4>README</h4><div id="dReadme"><div class="skel-line" style="width:88%"></div><div class="skel-line" style="width:64%"></div><div class="skel-line" style="width:76%"></div></div></section>' +
+      '<section class="d-section"><h4>Информация</h4><dl class="meta-list">' +
+        "<dt>Ветка по умолчанию</dt><dd><code>" + esc(r.default_branch || "main") + "</code></dd>" +
+        "<dt>Создан</dt><dd>" + esc(fmtDate(r.created_at)) + "</dd>" +
+        "<dt>Последний push</dt><dd>" + esc(fmtDate(r.pushed_at)) + " (" + esc(timeAgo(r.pushed_at)) + ")</dd>" +
+        "<dt>Обновлено API</dt><dd>" + esc(fmtDate(r.updated_at)) + "</dd>" +
+        "<dt>Категория CodePlus</dt><dd>" + esc(r.category) + "</dd>" +
+      "</dl></section>";
+
+    overlay.hidden = false;
+    drawer.hidden = false;
+    document.body.style.overflow = "hidden";
+    $("#drawerClose").focus();
+    loadDrawerExtras(r);
+  }
+  function dStat(v, k, title) {
+    return '<div class="d-stat"><div class="v" title="' + esc(title) + '">' + v + '</div><div class="k">' + esc(k) + "</div></div>";
+  }
+  function closeDrawer() {
+    overlay.hidden = true;
+    drawer.hidden = true;
+    document.body.style.overflow = "";
+    if (lastFocus && lastFocus.focus) lastFocus.focus();
+  }
+
+  function loadDrawerExtras(r) {
+    // языки
+    apiJson("/repos/" + r.full_name + "/languages").then(function (langs) {
+      var el = $("#dLangs"); if (!el) return;
+      var entries = Object.entries(langs || {}).sort(function (a, b) { return b[1] - a[1]; });
+      var total = entries.reduce(function (s, e) { return s + e[1]; }, 0) || 1;
+      if (!entries.length) { el.innerHTML = '<p style="color:var(--muted)">Языки не указаны.</p>'; return; }
+      var bar = entries.slice(0, 6).map(function (e) {
+        return '<span style="width:' + (e[1] / total * 100).toFixed(2) + '%;background:' + langColor(e[0]) + '" title="' + esc(e[0]) + " " + (e[1] / total * 100).toFixed(1) + '%"></span>';
+      }).join("");
+      var legend = entries.slice(0, 8).map(function (e) {
+        return '<span class="li"><span class="lang-dot" style="background:' + langColor(e[0]) + '"></span>' + esc(e[0]) + " <b>" + (e[1] / total * 100).toFixed(1) + "%</b></span>";
+      }).join("");
+      el.innerHTML = '<div class="lang-bar">' + bar + '</div><div class="lang-legend">' + legend + "</div>";
+    }).catch(function () {
+      var el = $("#dLangs"); if (el) el.innerHTML = '<p style="color:var(--muted)">Не удалось загрузить языки (лимит API?). Основной язык: <b>' + esc(r.language || "—") + "</b></p>";
+    });
+
+    // контрибьюторы
+    apiJson("/repos/" + r.full_name + "/contributors?per_page=8").then(function (list) {
+      var el = $("#dContribs"); if (!el) return;
+      if (!list || !list.length) { el.innerHTML = '<p style="color:var(--muted)">Нет данных.</p>'; return; }
+      el.innerHTML = '<div class="contrib-row">' + list.map(function (c) {
+        return '<a class="contrib" href="' + esc(c.html_url) + '" target="_blank" rel="noopener noreferrer" title="' + esc(c.login) + '"><img src="' + esc(c.avatar_url) + '&s=88" alt="" loading="lazy"><span class="cname">' + esc(c.login) + '</span><span class="ccount">' + fmtFull(c.contributions) + " коммитов</span></a>";
+      }).join("") + "</div>";
+    }).catch(function () {
+      var el = $("#dContribs"); if (el) el.innerHTML = '<p style="color:var(--muted)">Не удалось загрузить контрибьюторов.</p>';
+    });
+
+    // README (GitHub отдаёт готовый отсанитизированный HTML)
+    fetch(API + "/repos/" + r.full_name + "/readme", { headers: { "Accept": "application/vnd.github.html+json" } })
+      .then(function (resp) { if (!resp.ok) throw new Error("no readme"); return resp.text(); })
+      .then(function (html) {
+        var el = $("#dReadme"); if (!el) return;
+        el.innerHTML = '<div class="readme-box"><div class="readme-head">README.md</div><div class="readme-body">' + html + "</div></div>";
+        // все ссылки из README — в новой вкладке
+        $all("a", el).forEach(function (a) { a.target = "_blank"; a.rel = "noopener noreferrer"; });
+      })
+      .catch(function () {
+        var el = $("#dReadme"); if (!el) return;
+        el.innerHTML = '<p style="color:var(--muted)">README не найден или API временно недоступен. <a href="' + esc(r.html_url) + '#readme" target="_blank" rel="noopener noreferrer">Открыть README на GitHub ↗</a></p>';
+      });
+  }
+
+  /* ---------------- events ---------------- */
+  function setView(v) {
+    state.view = v;
+    storeSet(LS.view, v);
+    $("#viewGrid").classList.toggle("is-active", v === "grid");
+    $("#viewGrid").setAttribute("aria-pressed", String(v === "grid"));
+    $("#viewList").classList.toggle("is-active", v === "list");
+    $("#viewList").setAttribute("aria-pressed", String(v === "list"));
+    renderCatalog(getRepos());
+  }
+
+  function toggleFav(fullName) {
+    if (favorites.has(fullName)) { favorites.delete(fullName); toast("Убрано из избранного"); }
+    else { favorites.add(fullName); toast("Добавлено в избранное: " + fullName); }
+    storeSet(LS.fav, Array.from(favorites));
+    renderAll();
+  }
+
+  function bindEvents() {
+    var heroSearch = $("#heroSearch"), catSearch = $("#catalogSearch");
+    function syncSearch(v, source) {
+      state.q = v;
+      if (source !== heroSearch) heroSearch.value = v;
+      if (source !== catSearch) catSearch.value = v;
+      renderCatalog(getRepos());
+    }
+    heroSearch.addEventListener("input", function (e) { syncSearch(e.target.value, heroSearch); });
+    catSearch.addEventListener("input", function (e) { syncSearch(e.target.value, catSearch); });
+    $("#heroSearchForm").addEventListener("submit", function (e) {
+      e.preventDefault();
+      document.getElementById("catalog").scrollIntoView({ behavior: "smooth" });
+    });
+
+    $all(".tag-chip").forEach(function (chip) {
+      chip.addEventListener("click", function () {
+        if (chip.dataset.cat) {
+          state.cat = chip.dataset.cat; state.q = "";
+          heroSearch.value = ""; catSearch.value = "";
+        } else {
+          state.q = chip.dataset.query || "";
+          heroSearch.value = state.q; catSearch.value = state.q;
+        }
+        renderAll();
+        document.getElementById("catalog").scrollIntoView({ behavior: "smooth" });
+      });
+    });
+
+    $("#catPills").addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-cat]"); if (!btn) return;
+      state.cat = btn.dataset.cat;
+      renderAll();
+    });
+
+    $("#langFilter").addEventListener("change", function (e) { state.lang = e.target.value; renderCatalog(getRepos()); });
+    $("#sortSelect").addEventListener("change", function (e) {
+      state.sort = e.target.value; storeSet(LS.sort, state.sort); renderCatalog(getRepos());
+    });
+    $("#favToggle").addEventListener("click", function () {
+      state.favOnly = !state.favOnly;
+      this.setAttribute("aria-pressed", String(state.favOnly));
+      this.classList.toggle("is-pressed", state.favOnly);
+      renderCatalog(getRepos());
+    });
+    $("#viewGrid").addEventListener("click", function () { setView("grid"); });
+    $("#viewList").addEventListener("click", function () { setView("list"); });
+    $("#resetFilters").addEventListener("click", function () {
+      state.q = ""; state.cat = "Все"; state.lang = "Все языки"; state.favOnly = false;
+      heroSearch.value = ""; catSearch.value = "";
+      $("#favToggle").setAttribute("aria-pressed", "false");
+      $("#favToggle").classList.remove("is-pressed");
+      renderAll();
+    });
+    $("#refreshBtn").addEventListener("click", function () { refreshLive(true, false); });
+
+    // клики по карточкам каталога и «моих»
+    function cardClickHandler(e) {
+      var favBtn = e.target.closest("[data-fav]");
+      if (favBtn) { e.preventDefault(); e.stopPropagation(); toggleFav(favBtn.dataset.fav); return; }
+      if (e.target.closest("[data-stop]")) return; // ссылка на GitHub внутри карточки
+      var card = e.target.closest("[data-full]");
+      if (card) openDrawer(card.dataset.full);
+    }
+    $("#repoGrid").addEventListener("click", cardClickHandler);
+    $("#mineGrid").addEventListener("click", cardClickHandler);
+    [$("#repoGrid"), $("#mineGrid")].forEach(function (root) {
+      root.addEventListener("keydown", function (e) {
+        if (e.key !== "Enter" && e.key !== " ") return;
+        var card = e.target.closest("[data-full]");
+        if (card && e.target === card) { e.preventDefault(); openDrawer(card.dataset.full); }
+      });
+    });
+
+    // drawer
+    $("#drawerClose").addEventListener("click", closeDrawer);
+    overlay.addEventListener("click", closeDrawer);
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !drawer.hidden) closeDrawer();
+      var tag = (document.activeElement || {}).tagName;
+      var typing = tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA";
+      if (e.key === "/" && !typing) {
+        e.preventDefault();
+        heroSearch.focus();
+        heroSearch.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    });
+    drawerBody.addEventListener("click", function (e) {
+      var favBtn = e.target.closest("[data-drawer-fav]");
+      if (favBtn) { toggleFav(favBtn.dataset.drawerFav); openDrawer(favBtn.dataset.drawerFav); return; }
+      var modeBtn = e.target.closest("[data-clone-mode]");
+      if (modeBtn) {
+        var full = drawerBody.querySelector("[data-drawer-fav]").dataset.drawerFav;
+        $all("[data-clone-mode]", drawerBody).forEach(function (b) { b.classList.toggle("is-active", b === modeBtn); });
+        var cmd = modeBtn.dataset.cloneMode === "ssh"
+          ? "git@github.com:" + full + ".git"
+          : "https://github.com/" + full + ".git";
+        $("#cloneCmd").textContent = cmd;
+        return;
+      }
+      if (e.target.closest("#copyCloneBtn")) {
+        copyText($("#cloneCmd").textContent.trim(), "Команда клонирования скопирована");
+      }
+    });
+
+    // добавление репозитория
+    var addForm = $("#addForm"), addInput = $("#addInput"), addSubmit = $("#addSubmit"), addHint = $("#addHint");
+    $all("[data-fill]").forEach(function (b) {
+      b.addEventListener("click", function () { addInput.value = b.dataset.fill; addInput.focus(); });
+    });
+    addForm.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var raw = addInput.value.trim()
+        .replace(/^https?:\/\/(www\.)?github\.com\//i, "")
+        .replace(/\.git$/i, "").replace(/\/+$/, "");
+      var m = raw.match(/^([\w.-]+)\/([\w.-]+)$/);
+      if (!m) { toast("Введите в формате owner/repo", true); addInput.focus(); return; }
+      var fullName = m[1] + "/" + m[2];
+      var exists = getRepos().some(function (r) { return r.full_name.toLowerCase() === fullName.toLowerCase(); });
+      if (exists) { toast(fullName + " уже есть в сборнике", true); return; }
+      addSubmit.disabled = true; addSubmit.textContent = "Запрашиваем GitHub API…";
+      addHint.textContent = "Запрашиваем " + fullName + " с api.github.com…";
+      apiJson("/repos/" + fullName)
+        .then(function (d) {
+          var slim = slimFromApi(d, $("#addCategory").value, "", d.owner && d.owner.login === MINE_OWNER);
+          customRepos.unshift(slim);
+          storeSet(LS.custom, customRepos);
+          if (liveCache && liveCache.map) { liveCache.map[fullName.toLowerCase()] = slim; storeSet(LS.cache, liveCache); }
+          addInput.value = "";
+          addHint.textContent = "Добавлено в каталог и сохранено в этом браузере.";
+          toast("Репозиторий " + fullName + " добавлен в сборник");
+          renderAll();
+          document.getElementById("catalog").scrollIntoView({ behavior: "smooth" });
+        })
+        .catch(function () {
+          addHint.textContent = "Не удалось найти репозиторий или GitHub API недоступен (лимит запросов). Проверьте написание owner/repo.";
+          toast("Репозиторий не найден или API недоступен", true);
+        })
+        .then(function () { addSubmit.disabled = false; addSubmit.textContent = "Проверить и добавить"; });
+    });
+
+    $("#customList").addEventListener("click", function (e) {
+      var btn = e.target.closest("[data-remove]"); if (!btn) return;
+      var fullName = btn.dataset.remove;
+      customRepos = customRepos.filter(function (r) { return r.full_name !== fullName; });
+      storeSet(LS.custom, customRepos);
+      if (liveCache && liveCache.map) { delete liveCache.map[fullName.toLowerCase()]; storeSet(LS.cache, liveCache); }
+      toast(fullName + " удалён из вашего сборника");
+      renderAll();
+    });
+
+    // тема
+    $("#themeToggle").addEventListener("click", function () {
+      var cur = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
+      applyTheme(cur);
+      storeSet(LS.theme, cur);
+    });
+  }
+
+  function applyTheme(t) {
+    document.documentElement.setAttribute("data-theme", t);
+    $("#themeIconSun").hidden = t === "light";
+    $("#themeIconMoon").hidden = t !== "light";
+  }
+
+  // автообновление: интервал + при возвращении на вкладку
+  function startAutoRefresh() {
+    setInterval(function () {
+      if (document.visibilityState === "visible") refreshLive(false, true);
+    }, AUTO_REFRESH_MS);
+    document.addEventListener("visibilitychange", function () {
+      if (document.visibilityState === "visible") refreshLive(false, true);
+    });
+  }
+
+  /* ---------------- terminal typing ---------------- */
+  function initTerminal() {
+    var el = $("#terminalText");
+    if (!el) return;
+    var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    var lines = [
+      { t: "cmd", x: "$ gh repo list n0pl3zx --limit 4" },
+      { t: "out", x: "coded   gamedir   iskra_beta   vpn-t3sahur" },
+      { t: "cmd", x: "$ git clone https://github.com/ollama/ollama.git" },
+      { t: "out", x: "Cloning into 'ollama'... done.  ★ 190.6k" },
+      { t: "cmd", x: "$ codeplus refresh --all" },
+      { t: "out", x: "29 repos synced · 6 categories · 0 errors" },
+      { t: "dim", x: "# нажмите карточку — README, языки и контрибьюторы загрузятся сами" }
+    ];
+    function renderAllLines(upto, partial) {
+      var html = "";
+      for (var i = 0; i < lines.length && i < upto; i++) {
+        var cls = lines[i].t === "cmd" ? "cmd" : lines[i].t === "out" ? "out" : "dim";
+        var text = (i === upto - 1 && partial != null) ? partial : lines[i].x;
+        html += '<span class="' + cls + '">' + esc(text) + "</span>\n";
+      }
+      el.innerHTML = html;
+    }
+    if (reduced) { renderAllLines(lines.length, null); return; }
+    var li = 0;
+    function typeCmd() {
+      if (li >= lines.length) { setTimeout(function () { li = 0; el.innerHTML = ""; typeCmd(); }, 5200); return; }
+      var line = lines[li];
+      if (line.t !== "cmd") { renderAllLines(li + 1, null); li++; setTimeout(typeCmd, 420); return; }
+      var n = 0;
+      (function tick() {
+        n += 2;
+        renderAllLines(li + 1, line.x.slice(0, n));
+        if (n < line.x.length) setTimeout(tick, 18);
+        else { li++; setTimeout(typeCmd, 380); }
+      })();
+    }
+    typeCmd();
+  }
+
+  /* ---------------- init ---------------- */
+  function init() {
+    $("#year").textContent = new Date().getFullYear();
+    var savedTheme = storeGet(LS.theme, null);
+    var initial = savedTheme || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    applyTheme(initial);
+
+    $("#sortSelect").value = state.sort;
+    $("#addCategory").innerHTML = CATEGORIES.map(function (c) {
+      return '<option value="' + esc(c) + '"' + (c === "Инструменты" ? " selected" : "") + ">" + esc(c) + "</option>";
+    }).join("");
+
+    setView(state.view === "list" ? "list" : "grid");
+    bindEvents();
+    renderAll();
+
+    // скелетоны на время первой сетевой загрузки (если кэш протух)
+    if (!liveCache || Date.now() - liveCache.ts >= CACHE_TTL_MS) {
+      $("#repoGrid").innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
+    }
+
+    initTerminal();
+    startAutoRefresh();
+    refreshLive(false, true); // фоновая проверка свежести; при свежем кэше — no-op
+  }
+
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();

@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CodePlus — сборник репозиториев GitHub</title>
+<meta name="description" content="CodePlus — детализированный каталог полезных репозиториев с GitHub: веб, ИИ, инструменты, игры, безопасность. Живые звёзды, языки, README и контрибьюторы.">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<a class="skip-link" href="#catalog">Перейти к каталогу</a>
+
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="#top" aria-label="CodePlus — на главную">
+      <span class="brand-mark" aria-hidden="true">
+        <svg viewBox="0 0 32 32" width="30" height="30"><rect width="32" height="32" rx="8" fill="#0d1117"/><path d="M11 11l-4 5 4 5" fill="none" stroke="#3fb950" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M21 11l4 5-4 5" fill="none" stroke="#58a6ff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M17.5 10l-3 12" stroke="#bc8cff" stroke-width="2.4" stroke-linecap="round"/></svg>
+      </span>
+      <span class="brand-text">Code<em>+</em></span>
+    </a>
+
+    <nav class="main-nav" aria-label="Основная навигация">
+      <a href="#catalog">Каталог</a>
+      <a href="#mine">Мои репозитории</a>
+      <a href="#add">Добавить</a>
+      <a href="#features">Возможности</a>
+    </nav>
+
+    <div class="header-actions">
+      <button id="themeToggle" class="icon-btn" type="button" aria-label="Переключить тему" title="Тема">
+        <svg id="themeIconSun" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-10.5C8.28 1.5 8.5 1.72 8.5 2v1.5a.5.5 0 0 1-1 0V2c0-.28.22-.5.5-.5Zm0 12c.28 0 .5.22.5.5v1.5a.5.5 0 0 1-1 0V14c0-.28.22-.5.5-.5Zm7.5-6c-.28 0-.5.22-.5.5h-1.5a.5.5 0 0 1 0-1H15c.28 0 .5.22.5.5ZM3.5 7.5a.5.5 0 0 1 .5.5v.01a.5.5 0 1 1-1 0V8c0-.28.22-.5.5-.5ZM13.76 2.24a.5.5 0 0 1 0 .7l-1 1.06a.5.5 0 0 1-.72-.7l1.05-1.06a.5.5 0 0 1 .7 0ZM3.24 13.76a.5.5 0 0 1 0-.7l1.06-1.06a.5.5 0 0 1 .7.7l-1.06 1.06a.5.5 0 0 1-.7 0ZM13.76 13.76a.5.5 0 0 1-.7 0l-1.06-1.06a.5.5 0 0 1 .7-.7l1.06 1.06a.5.5 0 0 1 0 .7ZM2.24 3.24a.5.5 0 0 1 .7 0l1.06 1.06a.5.5 0 0 1-.7.7L2.24 3.94a.5.5 0 0 1 0-.7Z"/></svg>
+        <svg id="themeIconMoon" viewBox="0 0 16 16" width="16" height="16" aria-hidden="true" hidden><path fill="currentColor" d="M9.598 1.591a.75.75 0 0 1 .785-.975 7.5 7.5 0 0 1 0 14.884.75.75 0 0 1-.785-.975c2.116-1.12 3.402-3.358 3.402-5.525S11.714 2.71 9.598 1.59ZM7.78.238a.75.75 0 0 1 .8.975c-.863 1.13-1.33 2.515-1.33 3.987 0 3.31 2.69 6 6 6 .27 0 .54-.018.8-.052a.75.75 0 0 1 .975.8 8.5 8.5 0 0 1-7.277 6 8 8 0 0 1 0-16 .75.75 0 0 1 .032-.71Z"/></svg>
+      </button>
+      <a class="user-chip" href="https://github.com/n0pl3zx" target="_blank" rel="noopener noreferrer" title="github.com/n0pl3zx">
+        <img src="https://avatars.githubusercontent.com/u/295468571?v=4&s=48" alt="@n0pl3zx" width="24" height="24" loading="lazy">
+        <span>n0pl3zx</span>
+      </a>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <!-- ===================== HERO ===================== -->
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="live-dot" id="liveDot" aria-hidden="true"></span> <span id="liveStatus">Сборник репозиториев · живые данные GitHub API</span></p>
+        <h1>Весь открытый код —<br><span class="grad-text">в одном месте</span></h1>
+        <p class="hero-sub">CodePlus — детализированный каталог репозиториев: звёзды и форки в реальном времени, языки, лицензии, README и контрибьюторы по клику. Без регистрации — данные напрямую с GitHub.</p>
+
+        <form class="hero-search" id="heroSearchForm" role="search">
+          <svg viewBox="0 0 16 16" width="16" height="16" aria-hidden="true"><path fill="currentColor" d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"/></svg>
+          <input id="heroSearch" type="search" placeholder="Поиск: react, ollama, rust, ИИ…" autocomplete="off" aria-label="Поиск по репозиториям">
+          <kbd title="Нажмите / чтобы перейти к поиску">/</kbd>
+          <button type="submit" class="btn btn-primary">Найти</button>
+        </form>
+
+        <div class="quick-tags" aria-label="Быстрый поиск">
+          <button type="button" class="tag-chip" data-query="react">react</button>
+          <button type="button" class="tag-chip" data-query="ollama">ollama</button>
+          <button type="button" class="tag-chip" data-query="rust">Rust</button>
+          <button type="button" class="tag-chip" data-cat="ИИ и ML">ИИ и ML</button>
+          <button type="button" class="tag-chip" data-cat="Безопасность и сеть">безопасность</button>
+          <button type="button" class="tag-chip" data-query="godot">godot</button>
+        </div>
+
+        <dl class="hero-stats" id="heroStats">
+          <div><dt>Репозиториев</dt><dd data-stat="count">—</dd></div>
+          <div><dt>Суммарно звёзд</dt><dd data-stat="stars">—</dd></div>
+          <div><dt>Языков</dt><dd data-stat="langs">—</dd></div>
+          <div><dt>Категорий</dt><dd data-stat="cats">—</dd></div>
+        </dl>
+      </div>
+
+      <div class="terminal" aria-hidden="true">
+        <div class="terminal-bar">
+          <span class="dot dot-r"></span><span class="dot dot-y"></span><span class="dot dot-g"></span>
+          <span class="terminal-title">n0pl3zx — zsh</span>
+        </div>
+        <pre class="terminal-body"><code id="terminalText"></code><span class="caret"></span></pre>
+        <div class="terminal-foot">
+          <span class="mini-stat"><svg viewBox="0 0 16 16" width="13" height="13"><path fill="currentColor" d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.613a.75.75 0 0 1 .416 1.28l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 16.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 10.37a.75.75 0 0 1 .416-1.28l4.21-.61L7.327.668A.75.75 0 0 1 8 .25Z" transform="scale(.94)"/></svg> live</span>
+          <span class="mini-stat">api.github.com</span>
+          <span class="mini-stat mini-ok"><span class="live-dot small"></span> 200 OK</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== CATALOG ===================== -->
+  <section class="section wrap" id="catalog">
+    <div class="section-head">
+      <div>
+        <h2>Каталог репозиториев</h2>
+        <p class="section-sub">Нажмите на карточку — откроется подробная страница проекта с README, языками и контрибьюторами.</p>
+      </div>
+      <div class="section-meta">
+        <span id="resultsMeta" class="results-meta">Загрузка…</span>
+        <button id="refreshBtn" class="btn btn-ghost btn-sm" type="button" title="Запросить свежие данные с GitHub API">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M1.1 8.8a.75.75 0 0 1 .75-.58h.01a.75.75 0 0 1 .74.67 5.25 5.25 0 0 0 9.8 1.87.75.75 0 0 1 1.34.6 6.75 6.75 0 0 1-12.65-2.3.75.75 0 0 1 0-.26Zm13.3-1.6a.75.75 0 0 1-.75.58h-.01a.75.75 0 0 1-.74-.67 5.25 5.25 0 0 0-9.8-1.87.75.75 0 0 1-1.34-.6 6.75 6.75 0 0 1 12.65 2.3c0 .09 0 .18-.01.26Z"/></svg>
+          Обновить данные
+        </button>
+      </div>
+    </div>
+
+    <div class="toolbar" id="toolbar">
+      <div class="cat-pills" id="catPills" role="tablist" aria-label="Категории"></div>
+
+      <div class="toolbar-row">
+        <label class="field grow">
+          <span class="sr-only">Поиск по каталогу</span>
+          <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"/></svg>
+          <input id="catalogSearch" type="search" placeholder="Поиск по названию, описанию, тегам…" autocomplete="off">
+        </label>
+
+        <label class="field">
+          <span>Язык</span>
+          <select id="langFilter" aria-label="Фильтр по языку"></select>
+        </label>
+
+        <label class="field">
+          <span>Сортировка</span>
+          <select id="sortSelect" aria-label="Сортировка">
+            <option value="stars">Сначала звёзды</option>
+            <option value="updated">Недавно обновлённые</option>
+            <option value="forks">Сначала форки</option>
+            <option value="name">По названию А–Я</option>
+            <option value="created">Сначала новые</option>
+          </select>
+        </label>
+
+        <button id="favToggle" class="btn btn-ghost" type="button" aria-pressed="false" title="Показать только избранное">
+          <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path fill="currentColor" d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.613a.75.75 0 0 1 .416 1.28l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.37a.75.75 0 0 1 .416-1.28l4.21-.61L7.327.668A.75.75 0 0 1 8 .25Z"/></svg>
+          Избранное <span class="fav-count" id="favCount">0</span>
+        </button>
+
+        <div class="view-toggle" role="group" aria-label="Вид каталога">
+          <button id="viewGrid" class="view-btn is-active" type="button" aria-pressed="true" title="Сетка">
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M1.75 2.5a.75.75 0 0 0-.75.75v2a.75.75 0 0 0 .75.75h3.5a.75.75 0 0 0 .75-.75v-2a.75.75 0 0 0-.75-.75Zm9 0a.75.75 0 0 0-.75.75v2c0 .414.336.75.75.75h3.5a.75.75 0 0 0 .75-.75v-2a.75.75 0 0 0-.75-.75ZM1.75 9a.75.75 0 0 0-.75.75v2c0 .414.336.75.75.75h3.5a.75.75 0 0 0 .75-.75v-2a.75.75 0 0 0-.75-.75Zm9 0a.75.75 0 0 0-.75.75v2c0 .414.336.75.75.75h3.5a.75.75 0 0 0 .75-.75v-2a.75.75 0 0 0-.75-.75Z"/></svg>
+          </button>
+          <button id="viewList" class="view-btn" type="button" aria-pressed="false" title="Список">
+            <svg viewBox="0 0 16 16" width="15" height="15" aria-hidden="true"><path fill="currentColor" d="M1.75 4.5a.75.75 0 0 1 .75-.75h10.5a.75.75 0 0 1 0 1.5H2.5a.75.75 0 0 1-.75-.75Zm0 4a.75.75 0 0 1 .75-.75h10.5a.75.75 0 0 1 0 1.5H2.5a.75.75 0 0 1-.75-.75Zm0 4a.75.75 0 0 1 .75-.75h10.5a.75.75 0 0 1 0 1.5H2.5a.75.75 0 0 1-.75-.75Z"/></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div id="repoGrid" class="repo-grid" aria-live="polite"></div>
+
+    <div id="emptyState" class="empty-state" hidden>
+      <svg viewBox="0 0 16 16" width="44" height="44" aria-hidden="true"><path fill="currentColor" d="M10.68 11.74a6 6 0 0 1-7.922-8.982 6 6 0 0 1 8.982 7.922l3.04 3.04a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215ZM11.5 7a4.499 4.499 0 1 0-8.997 0A4.499 4.499 0 0 0 11.5 7Z"/></svg>
+      <h3>Ничего не нашлось</h3>
+      <p>Попробуйте изменить запрос или категорию — или добавьте проект вручную ниже.</p>
+      <button id="resetFilters" class="btn btn-primary" type="button">Сбросить фильтры</button>
+    </div>
+  </section>
+
+  <!-- ===================== MINE ===================== -->
+  <section class="section wrap" id="mine">
+    <div class="section-head">
+      <div>
+        <h2>Мои репозитории</h2>
+        <p class="section-sub">Проекты аккаунта <a href="https://github.com/n0pl3zx" target="_blank" rel="noopener noreferrer">@n0pl3zx</a> — подтягиваются с GitHub автоматически.</p>
+      </div>
+      <a class="btn btn-ghost btn-sm" href="https://github.com/n0pl3zx?tab=repositories" target="_blank" rel="noopener noreferrer">Все на GitHub ↗</a>
+    </div>
+    <div id="mineGrid" class="mine-grid"></div>
+  </section>
+
+  <!-- ===================== ADD ===================== -->
+  <section class="section wrap" id="add">
+    <div class="add-panel">
+      <div class="add-copy">
+        <h2>Добавить репозиторий в сборник</h2>
+        <p>Введите <code>owner/repo</code> — CodePlus сам запросит данные с GitHub API и добавит карточку в каталог. Ваш список хранится только в этом браузере.</p>
+        <ul class="add-tips">
+          <li>Пример: <code>torvalds/linux</code> или <button type="button" class="linklike" data-fill="denoland/deno">denoland/deno</button></li>
+          <li>Можно вставить и полную ссылку с github.com</li>
+          <li>Добавленные проекты можно удалить ниже</li>
+        </ul>
+      </div>
+      <form id="addForm" class="add-form">
+        <label class="field stacked">
+          <span>Репозиторий</span>
+          <input id="addInput" type="text" placeholder="owner/repo" autocomplete="off" spellcheck="false" required>
+        </label>
+        <label class="field stacked">
+          <span>Категория</span>
+          <select id="addCategory"></select>
+        </label>
+        <button class="btn btn-primary btn-block" type="submit" id="addSubmit">Проверить и добавить</button>
+        <p class="form-hint" id="addHint">Данные подтянутся с api.github.com. Нужен интернет.</p>
+        <div id="customList" class="custom-list" aria-live="polite"></div>
+      </form>
+    </div>
+  </section>
+
+  <!-- ===================== FEATURES ===================== -->
+  <section class="section wrap" id="features">
+    <div class="section-head">
+      <div>
+        <h2>Что умеет CodePlus</h2>
+        <p class="section-sub">Не просто список ссылок, а полноценный каталог поверх GitHub API.</p>
+      </div>
+    </div>
+    <div class="features-grid">
+      <article class="feature-card">
+        <span class="feature-icon fi-green"><svg viewBox="0 0 16 16" width="20" height="20"><path fill="currentColor" d="M1.1 8.8a.75.75 0 0 1 .75-.58h.01a.75.75 0 0 1 .74.67 5.25 5.25 0 0 0 9.8 1.87.75.75 0 0 1 1.34.6 6.75 6.75 0 0 1-12.65-2.3.75.75 0 0 1 0-.26Zm13.3-1.6a.75.75 0 0 1-.75.58h-.01a.75.75 0 0 1-.74-.67 5.25 5.25 0 0 0-9.8-1.87.75.75 0 0 1-1.34-.6 6.75 6.75 0 0 1 12.65 2.3c0 .09 0 .18-.01.26Z"/></svg></span>
+        <h3>Живые данные</h3>
+        <p>Звёзды, форки, issues и дата обновления запрашиваются с GitHub API и кэшируются на 30 минут. Работает офлайн на встроенном снимке.</p>
+      </article>
+      <article class="feature-card">
+        <span class="feature-icon fi-blue"><svg viewBox="0 0 16 16" width="20" height="20"><path fill="currentColor" d="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75H4.5a1 1 0 0 0 0 2h8.75a.75.75 0 0 1 0 1.5H4.5a2.5 2.5 0 0 1 0-5h8.5V1.5H4.5a1 1 0 0 0-1 1V15a.75.75 0 0 1-1.5 0Z"/></svg></span>
+        <h3>Детали по клику</h3>
+        <p>README с GitHub, разбивка по языкам с процентами, топ контрибьюторов, лицензия, размер и команда клонирования HTTPS/SSH.</p>
+      </article>
+      <article class="feature-card">
+        <span class="feature-icon fi-purple"><svg viewBox="0 0 16 16" width="20" height="20"><path fill="currentColor" d="M8 .25a.75.75 0 0 1 .673.418l1.882 3.815 4.21.613a.75.75 0 0 1 .416 1.28l-3.046 2.97.719 4.192a.751.751 0 0 1-1.088.791L8 12.347l-3.766 1.98a.75.75 0 0 1-1.088-.79l.72-4.194L.818 6.37a.75.75 0 0 1 .416-1.28l4.21-.61L7.327.668A.75.75 0 0 1 8 .25Z"/></svg></span>
+        <h3>Ваш сборник</h3>
+        <p>Отмечайте избранное звёздами и добавляйте любые публичные репозитории — всё сохраняется локально в вашем браузере.</p>
+      </article>
+      <article class="feature-card">
+        <span class="feature-icon fi-amber"><svg viewBox="0 0 16 16" width="20" height="20"><path fill="currentColor" d="M8 3a.75.75 0 0 1 .75.75v.5h2.5a.75.75 0 0 1 0 1.5h-2.5v.5a.75.75 0 0 1-1.5 0v-.5H4.75a.75.75 0 0 1 0-1.5h2.5v-.5A.75.75 0 0 1 8 3Zm-5 10.5A1.5 1.5 0 0 1 1.5 12V6A2.5 2.5 0 0 1 4 3.5h.5a.75.75 0 0 1 0 1.5H4a1 1 0 0 0-1 1v6c0 .28.22.5.5.5h9a.5.5 0 0 0 .5-.5V6a1 1 0 0 0-1-1h-.5a.75.75 0 0 1 0-1.5H12A2.5 2.5 0 0 1 14.5 6v6A1.5 1.5 0 0 1 13 13.5H3Zm5-7a.75.75 0 0 1 .75.75v4.5a.75.75 0 0 1-1.5 0v-4.5A.75.75 0 0 1 8 6.5Z"/></svg></span>
+        <h3>Быстрая навигация</h3>
+        <p>Поиск с клавиатуры по клавише <kbd>/</kbd>, фильтры по языку и категории, сортировка по звёздам, форкам и свежести.</p>
+      </article>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <span class="brand-text">Code<em>+</em></span>
+      <p>Сборник репозиториев GitHub. Данные — GitHub REST API, карточки обновляются прямо в браузере.</p>
+    </div>
+    <nav class="footer-nav" aria-label="Подвал">
+      <a href="#catalog">Каталог</a>
+      <a href="#mine">Мои репозитории</a>
+      <a href="#add">Добавить проект</a>
+      <a href="https://github.com/n0pl3zx" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+      <a href="https://docs.github.com/en/rest" target="_blank" rel="noopener noreferrer">GitHub API ↗</a>
+    </nav>
+    <p class="footer-note">© <span id="year"></span> CodePlus · Сделано для поиска открытых проектов · Неофициальный каталог, GitHub® принадлежит его владельцам</p>
+  </div>
+</footer>
+
+<!-- ===================== DETAIL DRAWER ===================== -->
+<div id="drawerOverlay" class="drawer-overlay" hidden></div>
+<aside id="drawer" class="drawer" role="dialog" aria-modal="true" aria-labelledby="drawerTitle" hidden>
+  <div class="drawer-head">
+    <span class="drawer-eyebrow" id="drawerCategory"></span>
+    <button id="drawerClose" class="icon-btn" type="button" aria-label="Закрыть детали">
+      <svg viewBox="0 0 16 16" width="16" height="16"><path fill="currentColor" d="M3.72 3.72a.75.75 0 0 1 1.06 0L8 6.94l3.22-3.22a.749.749 0 0 1 1.275.326.749.749 0 0 1-.215.734L9.06 8l3.22 3.22a.749.749 0 0 1-.326 1.275.749.749 0 0 1-.734-.215L8 9.06l-3.22 3.22a.751.751 0 0 1-1.042-.018.751.751 0 0 1-.018-1.042L6.94 8 3.72 4.78a.75.75 0 0 1 0-1.06Z"/></svg>
+    </button>
+  </div>
+  <div id="drawerBody" class="drawer-body"></div>
+</aside>
+
+<div id="toasts" class="toasts" aria-live="polite"></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
