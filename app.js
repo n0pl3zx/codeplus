@@ -37,6 +37,10 @@
   function norm(s) { return String(s || "").toLowerCase().replace(/ё/g, "е"); }
   function fmt(n) {
     n = Number(n) || 0;
+    if (n >= 1000000) {
+      var m = n / 1000000;
+      return (m >= 100 ? Math.round(m) : m.toFixed(1).replace(/\.0$/, "")) + "M";
+    }
     if (n >= 1000) {
       var v = n / 1000;
       return (v >= 100 ? Math.round(v) : v.toFixed(1).replace(/\.0$/, "")) + "k";
@@ -118,7 +122,8 @@
 
   var state = {
     q: "", cat: "Все", lang: "Все языки", sort: storeGet(LS.sort, "stars"),
-    favOnly: false, view: storeGet(LS.view, "grid")
+    favOnly: false, view: storeGet(LS.view, "grid"),
+    limit: 240, _filterKey: ""
   };
 
   var CATEGORIES = ["Веб и фронтенд", "ИИ и ML", "Инструменты", "Игры и движки", "Языки и системы", "Безопасность и сеть"];
@@ -172,9 +177,15 @@
     var btn = $("#refreshBtn");
     if (btn) btn.disabled = true;
 
-    var targets = getRepos();
+    // При 1000 репозиториях браузеру нельзя ходить по каждому (лимит анонимного
+    // API — 60 запр./час). Свежесть остальным обеспечивает скрипт в репозитории
+    // (data.js), а здесь обновляем топ-60 по звёздам + избранное + свои.
+    var byStars = getRepos().sort(function (a, b) { return (b.stargazers_count || 0) - (a.stargazers_count || 0); });
+    var chosen = new Map();
+    byStars.slice(0, 60).forEach(function (r) { chosen.set(r.full_name, r); });
+    byStars.forEach(function (r) { if (r.is_mine || favorites.has(r.full_name)) chosen.set(r.full_name, r); });
     var results = {};
-    var queue = targets.slice();
+    var queue = Array.from(chosen.values());
     var ok = 0, fail = 0;
 
     function worker() {
@@ -284,10 +295,20 @@
 
   function renderCatalog(repos) {
     var filtered = getFiltered(repos);
+    // Сброс порции при смене фильтров; рендерим по 240 карточек (при 1000 в каталоге)
+    var filterKey = [state.q, state.cat, state.lang, state.sort, state.favOnly].join("|");
+    if (filterKey !== state._filterKey) { state._filterKey = filterKey; state.limit = 240; }
+    var shown = filtered.slice(0, state.limit);
     var grid = $("#repoGrid");
     grid.className = "repo-grid" + (state.view === "list" ? " is-list" : "");
-    grid.innerHTML = filtered.map(cardHtml).join("");
+    grid.innerHTML = shown.map(cardHtml).join("");
     $("#emptyState").hidden = filtered.length > 0;
+    var moreRow = $("#showMoreRow"), moreBtn = $("#showMoreBtn");
+    if (moreRow && moreBtn) {
+      var remaining = filtered.length - shown.length;
+      moreRow.hidden = remaining <= 0;
+      if (remaining > 0) moreBtn.textContent = "Показать ещё " + Math.min(240, remaining) + " (осталось " + remaining + " из " + filtered.length + ")";
+    }
 
     var parts = ["Показано " + filtered.length + " из " + repos.length];
     if (liveStatus === "live") parts.push("данные GitHub API · " + timeAgo(new Date(lastLiveTs).toISOString()));
@@ -438,12 +459,12 @@
         '<div class="clone-row"><code id="cloneCmd">' + esc(r.clone_url || ("https://github.com/" + r.full_name + ".git")) + '</code>' +
         '<button type="button" class="btn btn-sm" id="copyCloneBtn">Копировать</button></div></div>' +
       '<div class="d-stats">' +
-        dStat(fmt(r.stargazers_count), "звёзд", fmtFull(r.stargazers_count)) +
-        dStat(fmt(r.forks_count), "форков", fmtFull(r.forks_count)) +
-        dStat(fmt(r.watchers_count), "наблюдателей", fmtFull(r.watchers_count)) +
-        dStat(fmt(r.open_issues_count), "открытых issues", fmtFull(r.open_issues_count)) +
-        dStat(fmtSizeKB(r.size), "размер", "размер репозитория") +
-        dStat(r.license ? esc(r.license.name || r.license.key) : "—", "лицензия", "") +
+        dStat(fmt(r.stargazers_count), "звёзд", fmtFull(r.stargazers_count), "stars") +
+        dStat(fmt(r.forks_count), "форков", fmtFull(r.forks_count), "forks") +
+        dStat(fmt(r.watchers_count), "наблюдателей", fmtFull(r.watchers_count), "watchers") +
+        dStat(fmt(r.open_issues_count), "открытых issues", fmtFull(r.open_issues_count), "issues") +
+        dStat(fmtSizeKB(r.size), "размер", "размер репозитория", "size") +
+        dStat(r.license ? esc(r.license.name || r.license.key) : "—", "лицензия", "", "license") +
       "</div>" +
       '<section class="d-section"><h4>Языки</h4><div id="dLangs"><div class="skel-line" style="width:72%"></div><div class="skel-line" style="width:48%"></div></div></section>' +
       '<section class="d-section"><h4>Топ контрибьюторов</h4><div id="dContribs"><div class="skel-line" style="width:60%"></div></div></section>' +
@@ -462,8 +483,8 @@
     $("#drawerClose").focus();
     loadDrawerExtras(r);
   }
-  function dStat(v, k, title) {
-    return '<div class="d-stat"><div class="v" title="' + esc(title) + '">' + v + '</div><div class="k">' + esc(k) + "</div></div>";
+  function dStat(v, k, title, key) {
+    return '<div class="d-stat"><div class="v"' + (key ? ' data-dstat="' + key + '"' : "") + ' title="' + esc(title) + '">' + v + '</div><div class="k">' + esc(k) + "</div></div>";
   }
   function closeDrawer() {
     overlay.hidden = true;
@@ -473,6 +494,22 @@
   }
 
   function loadDrawerExtras(r) {
+    // Точные данные одним запросом (для авто-репозиториев из поиска лицензия/размер могли отсутствовать)
+    apiJson("/repos/" + r.full_name).then(function (d) {
+      var marker = drawerBody.querySelector("[data-drawer-fav]");
+      if (!marker || marker.dataset.drawerFav !== r.full_name) return; // drawer уже про другой проект
+      function setStat(key, text, title) {
+        var el = drawerBody.querySelector('[data-dstat="' + key + '"]');
+        if (el) { el.textContent = text; if (title) el.title = title; }
+      }
+      setStat("stars", fmt(d.stargazers_count), fmtFull(d.stargazers_count));
+      setStat("forks", fmt(d.forks_count), fmtFull(d.forks_count));
+      setStat("watchers", fmt(d.watchers_count), fmtFull(d.watchers_count));
+      setStat("issues", fmt(d.open_issues_count), fmtFull(d.open_issues_count));
+      setStat("size", fmtSizeKB(d.size), "размер репозитория");
+      if (d.license) setStat("license", d.license.name || d.license.key || "—", "");
+    }).catch(function () { /* остаёмся со снимком data.js */ });
+
     // языки
     apiJson("/repos/" + r.full_name + "/languages").then(function (langs) {
       var el = $("#dLangs"); if (!el) return;
@@ -581,6 +618,10 @@
     });
     $("#viewGrid").addEventListener("click", function () { setView("grid"); });
     $("#viewList").addEventListener("click", function () { setView("list"); });
+    $("#showMoreBtn").addEventListener("click", function () {
+      state.limit = (state.limit || 240) + 240;
+      renderCatalog(getRepos());
+    });
     $("#resetFilters").addEventListener("click", function () {
       state.q = ""; state.cat = "Все"; state.lang = "Все языки"; state.favOnly = false;
       heroSearch.value = ""; catSearch.value = "";
@@ -764,11 +805,6 @@
     setView(state.view === "list" ? "list" : "grid");
     bindEvents();
     renderAll();
-
-    // скелетоны на время первой сетевой загрузки (если кэш протух)
-    if (!liveCache || Date.now() - liveCache.ts >= CACHE_TTL_MS) {
-      $("#repoGrid").innerHTML = '<div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div><div class="skeleton"></div>';
-    }
 
     initTerminal();
     startAutoRefresh();

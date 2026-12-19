@@ -94,5 +94,35 @@
     { "full_name": "OISF/suricata", "category": "Безопасность и сеть", "note": "Система обнаружения вторжений (IDS/IPS) с высокой производительностью." },
     { "full_name": "openwrt/openwrt", "category": "Безопасность и сеть", "note": "Открытая прошивка для роутеров на Linux с гибкой системой пакетов." },
     { "full_name": "keepassxreboot/keepassxc", "category": "Безопасность и сеть", "note": "Кроссплатформенный офлайн-менеджер паролей с шифрованием AES-256." }
-  ]
+  ],
+  "discovery": {
+    "target_total": 1000,
+    "queries": [
+      { "category": "Веб и фронтенд", "query": "topic:javascript stars:>1000", "limit": 80 },
+      { "category": "Веб и фронтенд", "query": "topic:frontend stars:>300", "limit": 50 },
+      { "category": "Веб и фронтенд", "query": "topic:react stars:>800", "limit": 40 },
+      { "category": "Веб и фронтенд", "query": "language:TypeScript stars:>2000", "limit": 50 },
+      { "category": "ИИ и ML", "query": "topic:artificial-intelligence stars:>1000", "limit": 60 },
+      { "category": "ИИ и ML", "query": "topic:machine-learning stars:>1000", "limit": 60 },
+      { "category": "ИИ и ML", "query": "topic:deep-learning stars:>500", "limit": 50 },
+      { "category": "ИИ и ML", "query": "topic:llm stars:>300", "limit": 50 },
+      { "category": "Языки и системы", "query": "language:Go stars:>3000", "limit": 60 },
+      { "category": "Языки и системы", "query": "language:Rust stars:>3000", "limit": 60 },
+      { "category": "Языки и системы", "query": "language:C++ stars:>3000", "limit": 50 },
+      { "category": "Языки и системы", "query": "topic:database stars:>1000", "limit": 50 },
+      { "category": "Языки и системы", "query": "topic:operating-system stars:>500", "limit": 30 },
+      { "category": "Инструменты", "query": "topic:cli stars:>1000", "limit": 70 },
+      { "category": "Инструменты", "query": "topic:terminal stars:>1000", "limit": 60 },
+      { "category": "Инструменты", "query": "topic:devops stars:>1000", "limit": 60 },
+      { "category": "Инструменты", "query": "topic:containers stars:>500", "limit": 50 },
+      { "category": "Игры и движки", "query": "topic:game-engine stars:>300", "limit": 50 },
+      { "category": "Игры и движки", "query": "topic:gamedev stars:>300", "limit": 50 },
+      { "category": "Игры и движки", "query": "topic:unity stars:>500", "limit": 40 },
+      { "category": "Игры и движки", "query": "topic:godot-engine stars:>100", "limit": 30 },
+      { "category": "Безопасность и сеть", "query": "topic:security stars:>1000", "limit": 70 },
+      { "category": "Безопасность и сеть", "query": "topic:cybersecurity stars:>200", "limit": 50 },
+      { "category": "Безопасность и сеть", "query": "topic:pentesting stars:>100", "limit": 40 },
+      { "category": "Безопасность и сеть", "query": "topic:privacy stars:>500", "limit": 40 }
+    ]
+  }
 }

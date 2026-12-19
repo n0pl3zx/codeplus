@@ -228,6 +228,7 @@ html[data-theme="light"] .terminal{border-color:#30363d}
 .repo-grid.is-list .updated{margin-left:0}
 
 /* mine */
+.show-more-row{text-align:center; margin-top:24px}
 .mine-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(260px,1fr)); gap:14px}
 .mine-card{background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); padding:16px; display:flex; flex-direction:column; gap:7px}
 .mine-card:hover{border-color:var(--muted)}
