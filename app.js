@@ -178,15 +178,21 @@
     if (btn) btn.disabled = true;
 
     // При 1000 репозиториях браузеру нельзя ходить по каждому (лимит анонимного
-    // API — 60 запр./час). Свежесть остальным обеспечивает скрипт в репозитории
-    // (data.js), а здесь обновляем топ-60 по звёздам + избранное + свои.
+    // API — 60 запр./час на IP, а сверху ещё drawer тянет README/языки).
+    // Свежесть остальным обеспечивает скрипт в репозитории (data.js), а здесь
+    // обновляем максимум 55: сначала свои и избранное, затем топ по звёздам.
+    var REFRESH_LIMIT = 55;
     var byStars = getRepos().sort(function (a, b) { return (b.stargazers_count || 0) - (a.stargazers_count || 0); });
     var chosen = new Map();
-    byStars.slice(0, 60).forEach(function (r) { chosen.set(r.full_name, r); });
-    byStars.forEach(function (r) { if (r.is_mine || favorites.has(r.full_name)) chosen.set(r.full_name, r); });
+    byStars.forEach(function (r) {
+      if ((r.is_mine || favorites.has(r.full_name)) && chosen.size < REFRESH_LIMIT) chosen.set(r.full_name, r);
+    });
+    for (var bi = 0; bi < byStars.length && chosen.size < REFRESH_LIMIT; bi++) {
+      chosen.set(byStars[bi].full_name, byStars[bi]);
+    }
     var results = {};
     var queue = Array.from(chosen.values());
-    var ok = 0, fail = 0;
+    var ok = 0, fail = 0, rateLimited = 0;
 
     function worker() {
       var repo = queue.shift();
@@ -196,7 +202,10 @@
           results[repo.full_name.toLowerCase()] = slimFromApi(d, repo.category, repo.note, repo.is_mine);
           ok++;
         })
-        .catch(function () { fail++; })
+        .catch(function (err) {
+          fail++;
+          if (err && /403|429/.test(err.message || "")) rateLimited++;
+        })
         .then(worker);
     }
     var workers = [];
@@ -218,8 +227,15 @@
       }
       renderAll();
       if (!silent) {
-        if (ok > 0) toast("Данные обновлены с GitHub API: " + ok + " репозиториев" + (fail ? ", ошибок: " + fail : ""));
-        else toast("GitHub API недоступен — показан встроенный снимок", true);
+        if (ok > 0 && rateLimited > 0) {
+          toast("Обновлено с GitHub API: " + ok + ". Остальные — по снимку от бота (лимит API на час исчерпан)");
+        } else if (ok > 0 && fail > 0) {
+          toast("Данные обновлены с GitHub API: " + ok + " репозиториев, не ответили: " + fail);
+        } else if (ok > 0) {
+          toast("Данные обновлены с GitHub API: " + ok + " репозиториев");
+        } else {
+          toast("GitHub API недоступен — показан встроенный снимок", true);
+        }
       }
     });
   }
