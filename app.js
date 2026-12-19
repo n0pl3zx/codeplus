@@ -720,7 +720,7 @@
       { t: "cmd", x: "$ git clone https://github.com/ollama/ollama.git" },
       { t: "out", x: "Cloning into 'ollama'... done.  ★ 190.6k" },
       { t: "cmd", x: "$ codeplus refresh --all" },
-      { t: "out", x: "29 repos synced · 6 categories · 0 errors" },
+      { t: "out", x: getRepos().length + " repos synced · 6 categories · 0 errors" },
       { t: "dim", x: "# нажмите карточку — README, языки и контрибьюторы загрузятся сами" }
     ];
     function renderAllLines(upto, partial) {
