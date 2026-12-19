@@ -13,7 +13,8 @@
     cache: "codeplus.cache.v1",
     theme: "codeplus.theme.v1",
     view: "codeplus.view.v1",
-    sort: "codeplus.sort.v1"
+    sort: "codeplus.sort.v1",
+    rl: "codeplus.ratelimit.v1"
   };
 
   var LANG_COLORS = {
@@ -164,15 +165,36 @@
 
   /* ---------------- live update (auto) ---------------- */
   var refreshing = false;
+  var rateLimitUntil = Number(storeGet(LS.rl, 0)) || 0; // мс, когда сбросится квота анонимного API
+  function fmtReset(ts) {
+    if (!ts || ts <= Date.now()) return "";
+    return " Сброс лимита в " + new Date(ts).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) + ".";
+  }
   function apiJson(path) {
     return fetch(API + path, { headers: { "Accept": "application/vnd.github+json" } })
-      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.json(); });
+      .then(function (r) {
+        if (!r.ok) {
+          var e = new Error("HTTP " + r.status);
+          e.status = r.status;
+          e.reset = r.headers.get("x-ratelimit-reset"); // unix-время сброса квоты
+          e.retryAfter = r.headers.get("retry-after");    // secondary-limit: секунд до сброса
+          throw e;
+        }
+        return r.json();
+      });
   }
 
   function refreshLive(force, silent) {
     if (refreshing) return Promise.resolve();
     var now = Date.now();
     if (!force && liveCache && now - liveCache.ts < CACHE_TTL_MS) return Promise.resolve();
+    // Кулдаун после исчерпания квоты: не долбим API повторно и не пугаем ошибкой
+    if (now < rateLimitUntil) {
+      if (force && !silent) {
+        toast("Лимит GitHub API на этот час исчерпан — показан снимок от бота (обновляется каждые 6 часов)." + fmtReset(rateLimitUntil));
+      }
+      return Promise.resolve();
+    }
     refreshing = true;
     var btn = $("#refreshBtn");
     if (btn) btn.disabled = true;
@@ -204,7 +226,12 @@
         })
         .catch(function (err) {
           fail++;
-          if (err && /403|429/.test(err.message || "")) rateLimited++;
+          if (err && /403|429/.test(err.message || "")) {
+            rateLimited++;
+            var until = Number(err.reset) * 1000 || 0;
+            if (!(until > 0) && Number(err.retryAfter) > 0) until = Date.now() + Number(err.retryAfter) * 1000;
+            if (until > rateLimitUntil) { rateLimitUntil = until; storeSet(LS.rl, rateLimitUntil); }
+          }
         })
         .then(worker);
     }
@@ -228,11 +255,14 @@
       renderAll();
       if (!silent) {
         if (ok > 0 && rateLimited > 0) {
-          toast("Обновлено с GitHub API: " + ok + ". Остальные — по снимку от бота (лимит API на час исчерпан)");
+          toast("Обновлено с GitHub API: " + ok + ". Остальные — по снимку от бота (лимит API на час исчерпан)." + fmtReset(rateLimitUntil));
         } else if (ok > 0 && fail > 0) {
           toast("Данные обновлены с GitHub API: " + ok + " репозиториев, не ответили: " + fail);
         } else if (ok > 0) {
           toast("Данные обновлены с GitHub API: " + ok + " репозиториев");
+        } else if (rateLimited > 0) {
+          // Не красная ошибка: API жив, просто часовая квота этого IP исчерпана
+          toast("Лимит GitHub API на этот час исчерпан — показан снимок от бота (обновляется каждые 6 часов)." + fmtReset(rateLimitUntil));
         } else {
           toast("GitHub API недоступен — показан встроенный снимок", true);
         }
