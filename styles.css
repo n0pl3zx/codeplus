@@ -135,6 +135,7 @@ html[data-theme="light"] .terminal{border-color:#30363d}
 .dot-r{background:#ff5f56}.dot-y{background:#ffbd2e}.dot-g{background:#27c93f}
 .terminal-title{margin-left:8px; font-family:ui-monospace,Consolas,monospace}
 .terminal-body{margin:0; padding:20px 20px 16px; min-height:196px; font:13.5px/1.75 ui-monospace,SFMono-Regular,Consolas,monospace; white-space:pre-wrap; word-break:break-all}
+.terminal-body code{background:transparent; padding:0; font-size:inherit}
 .terminal-body .cmd{color:#7ee787}
 .terminal-body .out{color:#a5d6ff}
 .terminal-body .dim{color:#7d8590}
