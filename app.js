@@ -356,7 +356,7 @@
       if (remaining > 0) moreBtn.textContent = "Показать ещё " + Math.min(240, remaining) + " (осталось " + remaining + " из " + filtered.length + ")";
     }
 
-    var parts = ["Показано " + filtered.length + " из " + repos.length];
+    var parts = ["На экране " + shown.length + " · всего в каталоге " + repos.length + (filtered.length !== repos.length ? " · по фильтру " + filtered.length : "")];
     if (liveStatus === "live") parts.push("данные GitHub API · " + timeAgo(new Date(lastLiveTs).toISOString()));
     else if (liveStatus === "partial") parts.push("частично обновлено с GitHub API");
     else parts.push("встроенный снимок (автообновление при доступе к API)");
@@ -405,7 +405,8 @@
   function animateNumber(el, target, compact) {
     if (!el) return;
     var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduced) { el.textContent = compact ? fmt(target) : fmtFull(target); return; }
+    // В фоновой вкладке rAF не тикает — счётчик остался бы на нуле, ставим финал сразу
+    if (reduced || document.hidden) { el.textContent = compact ? fmt(target) : fmtFull(target); return; }
     var start = null;
     function step(ts) {
       if (!start) start = ts;
