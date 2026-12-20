@@ -306,7 +306,8 @@
     return '<div class="topics">' + html + "</div>";
   }
 
-  function cardHtml(r) {
+  function cardHtml(r, idx) {
+    var delay = (typeof idx === "number") ? ' style="animation-delay:' + Math.min(idx, 16) * 35 + 'ms"' : "";
     var isFav = favorites.has(r.full_name);
     var parts = String(r.full_name || "").split("/");
     var owner = parts[0] || "", repo = parts[1] || r.name || "";
@@ -314,7 +315,7 @@
     var altDesc = (r.note && r.description && r.note !== r.description)
       ? '<p class="card-desc-en" title="' + esc(r.description) + '">' + esc(r.description) + "</p>" : "";
     return (
-      '<article class="repo-card" data-full="' + esc(r.full_name) + '" tabindex="0" role="button" aria-label="Открыть детали ' + esc(r.full_name) + '">' +
+      '<article class="repo-card"' + delay + ' data-full="' + esc(r.full_name) + '" tabindex="0" role="button" aria-label="Открыть детали ' + esc(r.full_name) + '">' +
         '<div class="card-main">' +
           '<div class="card-top">' +
             (r.owner_avatar ? '<img class="card-avatar" src="' + esc(r.owner_avatar) + '&s=64" alt="" loading="lazy" width="30" height="30">' : "") +
@@ -695,6 +696,17 @@
         if (card && e.target === card) { e.preventDefault(); openDrawer(card.dataset.full); }
       });
     });
+
+    // Спотлайт за курсором на карточках каталога (CSS рисует свечение по --mx/--my)
+    document.addEventListener("pointermove", function (e) {
+      if (e.pointerType !== "mouse" || !e.target.closest) return;
+      var card = e.target.closest(".repo-card");
+      if (!card) return;
+      var rect = card.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      card.style.setProperty("--mx", ((e.clientX - rect.left) / rect.width * 100).toFixed(1) + "%");
+      card.style.setProperty("--my", ((e.clientY - rect.top) / rect.height * 100).toFixed(1) + "%");
+    }, { passive: true });
 
     // drawer
     $("#drawerClose").addEventListener("click", closeDrawer);
