@@ -923,6 +923,8 @@
     document.body.appendChild(canvas);
     var ctx = canvas.getContext("2d");
     var W = 0, H = 0, flakes = [], cardRecs = [], lastRectRefresh = -9999;
+    var snowStore = new Map();   // снег живёт на самой карточке, а не на её координатах
+    var rectsDirty = true;       // при скролле пересчитываем позиции сразу, иначе снег висит там, где карточки уже нет
     function newFlake(top) {
       return {
         x: Math.random() * Math.max(W, 1), y: top ? -6 : Math.random() * Math.max(H, 1),
@@ -937,18 +939,22 @@
     resize();
     var initCount = Math.min(150, Math.max(45, Math.floor(W / 10)));
     for (var fi = 0; fi < initCount; fi++) flakes.push(newFlake(false));
-    window.addEventListener("resize", resize);
+    window.addEventListener("resize", function () { resize(); rectsDirty = true; });
+    window.addEventListener("scroll", function () { rectsDirty = true; }, { passive: true });
 
     function refreshRects() {
-      var snowByEl = new Map();
-      cardRecs.forEach(function (r) { snowByEl.set(r.el, r.snow); });
       var vh = window.innerHeight;
-      cardRecs = Array.prototype.slice.call(document.querySelectorAll(".repo-card, .mine-card"))
-        .map(function (el) {
-          var r = el.getBoundingClientRect();
-          return { el: el, x: r.left, y: r.top, w: r.width, h: r.height, snow: snowByEl.get(el) || [] };
-        })
-        .filter(function (r) { return r.y + r.h > -60 && r.y < vh + 60 && r.w > 0; });
+      var next = [];
+      Array.prototype.slice.call(document.querySelectorAll(".repo-card, .mine-card")).forEach(function (el) {
+        var r = el.getBoundingClientRect();
+        if (!(r.y + r.h > -60 && r.y < vh + 60 && r.width > 0)) return; // за пределами экрана
+        var snow = snowStore.get(el);
+        if (!snow) { snow = []; snowStore.set(el, snow); }
+        next.push({ el: el, x: r.left, y: r.top, w: r.width, h: r.height, snow: snow });
+      });
+      cardRecs = next;
+      // забываем снег карточек, удалённых из DOM (после фильтра или смены порции)
+      snowStore.forEach(function (_, el) { if (!el.isConnected) snowStore.delete(el); });
     }
     function shakeCard(rec, pvx) {
       var n = rec.snow.length;
@@ -1004,7 +1010,8 @@
 
     (function tick(t) {
       if (!document.hidden) {
-        if (t - lastRectRefresh > 600) { refreshRects(); lastRectRefresh = t; }
+        // во время скролла пересчёт не чаще ~10 раз в секунду (не дёргаем layout каждый кадр)
+        if ((rectsDirty && t - lastRectRefresh > 90) || t - lastRectRefresh > 600) { refreshRects(); rectsDirty = false; lastRectRefresh = t; }
         ctx.clearRect(0, 0, W, H);
         ctx.fillStyle = "#ffffff";
         // падающий снег + посадка на карточки
