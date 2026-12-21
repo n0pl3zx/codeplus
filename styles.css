@@ -22,6 +22,17 @@ html[data-theme="light"]{
   --header-bg:rgba(244,247,253,.8); --shadow:0 24px 60px rgba(30,50,100,.16); --glow:0 0 44px rgba(5,150,105,.14);
   color-scheme:light;
 }
+/* Новогодняя тема: html.newyear ставится из JS только с 1 декабря по 3 января */
+html.newyear{
+  --accent:#fbbf24; --accent2:#34d399; --accent3:#fb7185; --link:#7dd3fc; --purple:#fb7185;
+  --grad:linear-gradient(120deg,#fbbf24,#34d399 55%,#fb7185);
+  --glow:0 0 44px rgba(251,191,36,.18);
+}
+html.newyear[data-theme="light"]{
+  --accent:#b45309; --accent2:#059669; --accent3:#e11d48; --link:#0369a1; --purple:#e11d48;
+  --grad:linear-gradient(120deg,#d97706,#059669 55%,#e11d48);
+  --glow:0 0 44px rgba(217,119,6,.16);
+}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
 body{
@@ -464,4 +475,27 @@ html[data-theme="light"] .toast{background:linear-gradient(120deg,#0f2440,#122c5
   *,*::before,*::after{animation-duration:.01ms!important; transition-duration:.01ms!important}
   html{scroll-behavior:auto}
 }
+/* ---------- новогодние украшения (html.newyear, до 3 января) ---------- */
+html.newyear .btn-primary{background:linear-gradient(120deg,#fbbf24,#fb923c 55%,#f43f5e); color:#2b1000; box-shadow:0 8px 26px rgba(251,146,60,.4)}
+html.newyear .btn-primary:hover{background:linear-gradient(120deg,#fbbf24,#fb923c 55%,#f43f5e); filter:brightness(1.1)}
+html[data-theme="light"].newyear .btn-primary{color:#fff}
+html.newyear .glow-a{background:rgba(251,191,36,.3)}
+html.newyear .glow-b{background:rgba(52,211,153,.26)}
+html.newyear .glow-c{background:rgba(244,63,94,.24)}
+html.newyear .eyebrow::after{content:" · новогодняя подборка ✦ до 3 января"}
+html.newyear .terminal{border-color:rgba(251,191,36,.5); box-shadow:0 34px 90px rgba(0,0,0,.6), 0 0 70px rgba(251,191,36,.16), 0 0 34px rgba(52,211,153,.12)}
+html.newyear .toast{border-color:rgba(251,191,36,.55); box-shadow:0 18px 44px rgba(0,0,0,.5), 0 0 26px rgba(251,191,36,.22)}
+html.newyear .cat-pill.is-active{color:#2b1000}
+html.newyear .cat-pill.is-active .count{color:#2b1000}
+.garland{position:absolute; top:0; left:0; right:0; height:30px; pointer-events:none; z-index:5}
+.garland::before{content:""; position:absolute; top:0; left:0; right:0; height:2px; background:linear-gradient(90deg,transparent,rgba(255,255,255,.28),transparent)}
+.bulb{
+  position:absolute; top:1px; width:8px; height:12px; border-radius:5px 5px 7px 7px;
+  transform:translateY(var(--drop,10px));
+  box-shadow:0 0 12px 2px currentColor, 0 0 4px currentColor;
+  animation:twinkle 1.5s ease-in-out infinite alternate;
+}
+@keyframes twinkle{from{opacity:.5; filter:brightness(.7)} to{opacity:1; filter:brightness(1.4)}}
+.snow-canvas{position:fixed; inset:0; z-index:89; pointer-events:none}
+@media (max-width:640px){ .bulb{width:6px; height:10px} }
 [hidden]{display:none!important}

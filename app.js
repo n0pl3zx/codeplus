@@ -849,8 +849,109 @@
     typeCmd();
   }
 
+  /* ---------------- новогодняя тема (1 декабря — 3 января) ---------------- */
+  function initNewYear() {
+    var now = new Date();
+    var active = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 3);
+    if (!active) return;
+    document.documentElement.classList.add("newyear");
+
+    // Гирлянда в шапке
+    var header = document.querySelector(".site-header");
+    if (header) {
+      var garland = document.createElement("div");
+      garland.className = "garland";
+      garland.setAttribute("aria-hidden", "true");
+      var colors = ["#fbbf24", "#fb7185", "#34d399", "#38bdf8", "#f97316"];
+      var n = Math.max(18, Math.min(64, Math.floor(window.innerWidth / 34)));
+      for (var i = 0; i < n; i++) {
+        var bulb = document.createElement("span");
+        bulb.className = "bulb";
+        var c = colors[i % colors.length];
+        bulb.style.left = ((i + 0.5) / n * 100) + "%";
+        bulb.style.background = c;
+        bulb.style.color = c;
+        bulb.style.setProperty("--drop", (6 + Math.abs(Math.sin(i * 1.7)) * 9).toFixed(1) + "px");
+        bulb.style.animationDelay = (((i * 137) % 1600) / 1000) + "s";
+        garland.appendChild(bulb);
+      }
+      header.appendChild(garland);
+    }
+
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
+    // Снег на канвасе; курсор стряхивает снежинки импульсом при движении
+    var canvas = document.createElement("canvas");
+    canvas.className = "snow-canvas";
+    canvas.setAttribute("aria-hidden", "true");
+    document.body.appendChild(canvas);
+    var ctx = canvas.getContext("2d");
+    var W = 0, H = 0, flakes = [];
+    function resize() {
+      W = canvas.width = window.innerWidth;
+      H = canvas.height = window.innerHeight;
+      var count = Math.min(180, Math.max(50, Math.floor(W / 9)));
+      flakes = [];
+      for (var i = 0; i < count; i++) {
+        flakes.push({
+          x: Math.random() * W, y: Math.random() * H,
+          r: Math.random() * 2.2 + 0.7, s: Math.random() * 0.9 + 0.35,
+          vx: 0, vy: 0, phase: Math.random() * Math.PI * 2, sw: Math.random() * 0.8 + 0.2
+        });
+      }
+    }
+    resize();
+    window.addEventListener("resize", resize);
+
+    var pointer = { x: -9999, y: -9999, vx: 0, vy: 0 };
+    window.addEventListener("pointermove", function (e) {
+      var nx = e.clientX, ny = e.clientY;
+      pointer.vx = nx - pointer.x;
+      pointer.vy = ny - pointer.y;
+      pointer.x = nx;
+      pointer.y = ny;
+      var R = 115, R2 = R * R;
+      for (var i = 0; i < flakes.length; i++) {
+        var f = flakes[i];
+        var dx = f.x - pointer.x, dy = f.y - pointer.y;
+        var d2 = dx * dx + dy * dy;
+        if (d2 < R2) {
+          var d = Math.sqrt(d2) || 1;
+          var force = (1 - d / R) * 3.0;
+          f.vx += (dx / d) * force + pointer.vx * 0.09;
+          f.vy += (dy / d) * force + pointer.vy * 0.09;
+        }
+      }
+    }, { passive: true });
+
+    (function tick(t) {
+      if (!document.hidden) {
+        ctx.clearRect(0, 0, W, H);
+        ctx.fillStyle = "#ffffff";
+        for (var i = 0; i < flakes.length; i++) {
+          var f = flakes[i];
+          f.vx *= 0.9;
+          f.vy *= 0.9;
+          if (f.vx > 8) f.vx = 8; else if (f.vx < -8) f.vx = -8;
+          if (f.vy > 8) f.vy = 8; else if (f.vy < -8) f.vy = -8;
+          f.x += f.vx + Math.sin(t / 1400 + f.phase) * f.sw * 0.35;
+          f.y += f.s + f.vy;
+          if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; f.vx = 0; f.vy = 0; }
+          if (f.x > W + 6) f.x = -6; else if (f.x < -6) f.x = W + 6;
+          ctx.globalAlpha = 0.35 + (f.r / 3.2) * 0.55;
+          ctx.beginPath();
+          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+      requestAnimationFrame(tick);
+    })(0);
+  }
+
   /* ---------------- init ---------------- */
   function init() {
+    initNewYear();
     $("#year").textContent = new Date().getFullYear();
     var savedTheme = storeGet(LS.theme, null);
     var initial = savedTheme || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
