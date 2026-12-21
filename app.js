@@ -935,7 +935,7 @@
       H = canvas.height = window.innerHeight;
     }
     resize();
-    var initCount = Math.min(160, Math.max(50, Math.floor(W / 9)));
+    var initCount = Math.min(220, Math.max(70, Math.floor(W / 6)));
     for (var fi = 0; fi < initCount; fi++) flakes.push(newFlake(false));
     window.addEventListener("resize", resize);
 
@@ -1021,7 +1021,8 @@
           if (f.vy > -1.5) {
             for (var ci = 0; ci < cardRecs.length; ci++) {
               var rec = cardRecs[ci];
-              if (f.x >= rec.x && f.x <= rec.x + rec.w && prevY < rec.y + 3 && f.y >= rec.y + 3) {
+              // верхняя полоса карточки — зона накопления снега
+              if (f.x >= rec.x && f.x <= rec.x + rec.w && f.y >= rec.y + 3 && f.y <= rec.y + 28) {
                 var pointerOnCard = pointer.x >= rec.x && pointer.x <= rec.x + rec.w && pointer.y >= rec.y && pointer.y <= rec.y + rec.h;
                 if (!pointerOnCard && rec.snow.length < 110) {
                   var dxr = f.x - rec.x, col = 0;
@@ -1043,11 +1044,21 @@
           ctx.fill();
         }
         // пополнение снегопада по мере посадки на карточки
-        while (flakes.length < 150) flakes.push(newFlake(true));
-        // осевший снег шапкой на карточках
+        while (flakes.length < 210) flakes.push(newFlake(true));
+        // осевший снег шапкой на карточках: растущий белый слой + комочки поверх
         ctx.fillStyle = "#ffffff";
         cardRecs.forEach(function (rec) {
           if (!rec.snow.length) return;
+          var capH = Math.min(16, 4 + rec.snow.length * 0.16);
+          var grad = ctx.createLinearGradient(0, rec.y, 0, rec.y + capH + 8);
+          grad.addColorStop(0, "rgba(255,255,255,.55)");
+          grad.addColorStop(1, "rgba(255,255,255,0)");
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = grad;
+          ctx.beginPath();
+          if (ctx.roundRect) ctx.roundRect(rec.x + 2, rec.y + 1, rec.w - 4, capH + 8, 8); else ctx.rect(rec.x + 2, rec.y + 1, rec.w - 4, capH + 8);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
           rec.snow.forEach(function (s) {
             ctx.globalAlpha = 0.92;
             ctx.beginPath();
