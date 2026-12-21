@@ -856,93 +856,205 @@
     if (!active) return;
     document.documentElement.classList.add("newyear");
 
-    // Гирлянда в шапке
-    var header = document.querySelector(".site-header");
-    if (header) {
-      var garland = document.createElement("div");
-      garland.className = "garland";
-      garland.setAttribute("aria-hidden", "true");
-      var colors = ["#fbbf24", "#fb7185", "#34d399", "#38bdf8", "#f97316"];
-      var n = Math.max(18, Math.min(64, Math.floor(window.innerWidth / 34)));
-      for (var i = 0; i < n; i++) {
-        var bulb = document.createElement("span");
-        bulb.className = "bulb";
-        var c = colors[i % colors.length];
-        bulb.style.left = ((i + 0.5) / n * 100) + "%";
-        bulb.style.background = c;
-        bulb.style.color = c;
-        bulb.style.setProperty("--drop", (6 + Math.abs(Math.sin(i * 1.7)) * 9).toFixed(1) + "px");
-        bulb.style.animationDelay = (((i * 137) % 1600) / 1000) + "s";
-        garland.appendChild(bulb);
+    // Гирлянда: провисающие дуги-провода с лампочками на ножках над hero (svg, несколько провисов)
+    var hero = document.querySelector(".hero");
+    function buildGarland() {
+      if (!hero) return;
+      var old = hero.querySelector(".garland-svg");
+      if (old) old.remove();
+      var Wpx = window.innerWidth;
+      var count = Math.max(2, Math.ceil(Wpx / 360));
+      var seg = Wpx / count;
+      var NS = "http://www.w3.org/2000/svg";
+      function el(name, attrs) {
+        var node = document.createElementNS(NS, name);
+        Object.keys(attrs).forEach(function (k) { node.setAttribute(k, attrs[k]); });
+        return node;
       }
-      header.appendChild(garland);
+      var svg = el("svg", { "class": "garland-svg", viewBox: "0 0 " + Wpx + " 76", preserveAspectRatio: "none", "aria-hidden": "true" });
+      var colors = ["#fbbf24", "#fb7185", "#34d399", "#38bdf8", "#f97316"];
+      var bulbIndex = 0;
+      for (var s = 0; s < count; s++) {
+        var x0 = s * seg, x1 = x0 + seg, mx = (x0 + x1) / 2;
+        var sag = 30 + (s % 2) * 9;
+        svg.appendChild(el("path", { d: "M " + x0.toFixed(1) + " 0 Q " + mx.toFixed(1) + " " + (sag * 2) + " " + x1.toFixed(1) + " 0", "class": "garland-wire" }));
+        var per = Math.max(5, Math.floor(seg / 38));
+        for (var j = 0; j < per; j++) {
+          var t = 0.08 + 0.84 * (per === 1 ? 0.5 : j / (per - 1));
+          var ix = (1 - t) * (1 - t) * x0 + 2 * (1 - t) * t * mx + t * t * x1;
+          var iy = 4 * (1 - t) * t * sag;
+          var stemLen = 5 + (bulbIndex % 3);
+          var color = colors[bulbIndex % colors.length];
+          var delay = (((bulbIndex * 137) % 1600) / 1000) + "s";
+          var r = 3.8 + (bulbIndex % 3) * 0.8;
+          var cy = iy + stemLen + 3 + r;
+          var stem = el("line", { x1: ix.toFixed(1), y1: iy.toFixed(1), x2: ix.toFixed(1), y2: (iy + stemLen).toFixed(1), stroke: "rgba(24,24,27,.55)", "stroke-width": "1.4" });
+          svg.appendChild(stem);
+          svg.appendChild(el("rect", { x: (ix - 1.8).toFixed(1), y: (iy + stemLen - 1).toFixed(1), width: "3.6", height: "4", rx: "1", fill: "#27272a" }));
+          var halo = el("circle", { cx: ix.toFixed(1), cy: cy.toFixed(1), r: (r * 2.3).toFixed(1), fill: color, opacity: "0.16", "class": "bulb-svg" });
+          halo.style.animationDelay = delay;
+          svg.appendChild(halo);
+          var bulb = el("circle", { cx: ix.toFixed(1), cy: cy.toFixed(1), r: r.toFixed(1), fill: color, "class": "bulb-svg" });
+          bulb.style.animationDelay = delay;
+          bulb.style.filter = "drop-shadow(0 0 5px " + color + ")";
+          svg.appendChild(bulb);
+          var shine = el("circle", { cx: (ix - r * 0.35).toFixed(1), cy: (cy - r * 0.35).toFixed(1), r: (r * 0.32).toFixed(1), fill: "#ffffff", opacity: "0.75", "class": "bulb-svg" });
+          shine.style.animationDelay = delay;
+          svg.appendChild(shine);
+          bulbIndex++;
+        }
+      }
+      hero.appendChild(svg);
     }
+    buildGarland();
+    var garlandResizeTimer = null;
+    window.addEventListener("resize", function () {
+      clearTimeout(garlandResizeTimer);
+      garlandResizeTimer = setTimeout(buildGarland, 250);
+    });
 
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
 
-    // Снег на канвасе; курсор стряхивает снежинки импульсом при движении
+    // Снег на канвасе: падает, скапливается шапкой на верхних краях карточек;
+    // движение курсора или тап по карточке стряхивают снег (разлетается и опадает)
     var canvas = document.createElement("canvas");
     canvas.className = "snow-canvas";
     canvas.setAttribute("aria-hidden", "true");
     document.body.appendChild(canvas);
     var ctx = canvas.getContext("2d");
-    var W = 0, H = 0, flakes = [];
+    var W = 0, H = 0, flakes = [], cardRecs = [], lastRectRefresh = -9999;
+    function newFlake(top) {
+      return {
+        x: Math.random() * Math.max(W, 1), y: top ? -6 : Math.random() * Math.max(H, 1),
+        r: Math.random() * 2.2 + 0.7, s: Math.random() * 0.9 + 0.35,
+        vx: 0, vy: 0, phase: Math.random() * Math.PI * 2, sw: Math.random() * 0.8 + 0.2
+      };
+    }
     function resize() {
       W = canvas.width = window.innerWidth;
       H = canvas.height = window.innerHeight;
-      var count = Math.min(180, Math.max(50, Math.floor(W / 9)));
-      flakes = [];
-      for (var i = 0; i < count; i++) {
-        flakes.push({
-          x: Math.random() * W, y: Math.random() * H,
-          r: Math.random() * 2.2 + 0.7, s: Math.random() * 0.9 + 0.35,
-          vx: 0, vy: 0, phase: Math.random() * Math.PI * 2, sw: Math.random() * 0.8 + 0.2
-        });
-      }
     }
     resize();
+    var initCount = Math.min(160, Math.max(50, Math.floor(W / 9)));
+    for (var fi = 0; fi < initCount; fi++) flakes.push(newFlake(false));
     window.addEventListener("resize", resize);
 
+    function refreshRects() {
+      var snowByEl = new Map();
+      cardRecs.forEach(function (r) { snowByEl.set(r.el, r.snow); });
+      var vh = window.innerHeight;
+      cardRecs = Array.prototype.slice.call(document.querySelectorAll(".repo-card, .mine-card"))
+        .map(function (el) {
+          var r = el.getBoundingClientRect();
+          return { el: el, x: r.left, y: r.top, w: r.width, h: r.height, snow: snowByEl.get(el) || [] };
+        })
+        .filter(function (r) { return r.y + r.h > -60 && r.y < vh + 60 && r.w > 0; });
+    }
+    function shakeCard(rec, pvx) {
+      var n = rec.snow.length;
+      if (!n) return 0;
+      rec.snow.forEach(function (s) {
+        flakes.push({
+          x: rec.x + s.dx, y: rec.y + 3 + s.layer * 2.6,
+          r: s.r, s: Math.random() * 0.9 + 0.5,
+          vx: (Math.random() * 3.4 - 1.7) + (pvx || 0) * 0.06,
+          vy: Math.random() * 1.6 - 0.4,
+          phase: Math.random() * Math.PI * 2, sw: Math.random() * 0.8 + 0.2
+        });
+      });
+      rec.snow.length = 0;
+      if (flakes.length > 260) flakes.splice(0, flakes.length - 260);
+      return n;
+    }
+    function shakeAt(x, y, pvx) {
+      var shaken = 0;
+      cardRecs.forEach(function (rec) {
+        if (x >= rec.x - 4 && x <= rec.x + rec.w + 4 && y >= rec.y - 4 && y <= rec.y + rec.h + 4) {
+          shaken += shakeCard(rec, pvx);
+        }
+      });
+      return shaken;
+    }
+
     var pointer = { x: -9999, y: -9999, vx: 0, vy: 0 };
-    window.addEventListener("pointermove", function (e) {
+    function poke(e) {
       var nx = e.clientX, ny = e.clientY;
-      pointer.vx = nx - pointer.x;
-      pointer.vy = ny - pointer.y;
+      var pvx = Math.max(-45, Math.min(45, nx - pointer.x));
+      var pvy = Math.max(-45, Math.min(45, ny - pointer.y));
+      pointer.vx = pvx;
+      pointer.vy = pvy;
       pointer.x = nx;
       pointer.y = ny;
+      shakeAt(nx, ny, pvx); // тап/курсор по карточке стряхивает её снег
       var R = 115, R2 = R * R;
       for (var i = 0; i < flakes.length; i++) {
         var f = flakes[i];
-        var dx = f.x - pointer.x, dy = f.y - pointer.y;
+        var dx = f.x - nx, dy = f.y - ny;
         var d2 = dx * dx + dy * dy;
         if (d2 < R2) {
           var d = Math.sqrt(d2) || 1;
           var force = (1 - d / R) * 3.0;
-          f.vx += (dx / d) * force + pointer.vx * 0.09;
-          f.vy += (dy / d) * force + pointer.vy * 0.09;
+          f.vx += (dx / d) * force + pvx * 0.09;
+          f.vy += (dy / d) * force + pvy * 0.09;
         }
       }
-    }, { passive: true });
+    }
+    window.addEventListener("pointermove", poke, { passive: true });
+    window.addEventListener("pointerdown", poke, { passive: true }); // тап по телефону
 
     (function tick(t) {
       if (!document.hidden) {
+        if (t - lastRectRefresh > 600) { refreshRects(); lastRectRefresh = t; }
         ctx.clearRect(0, 0, W, H);
         ctx.fillStyle = "#ffffff";
-        for (var i = 0; i < flakes.length; i++) {
+        // падающий снег + посадка на карточки
+        for (var i = flakes.length - 1; i >= 0; i--) {
           var f = flakes[i];
+          var prevY = f.y;
           f.vx *= 0.9;
           f.vy *= 0.9;
           if (f.vx > 8) f.vx = 8; else if (f.vx < -8) f.vx = -8;
           if (f.vy > 8) f.vy = 8; else if (f.vy < -8) f.vy = -8;
           f.x += f.vx + Math.sin(t / 1400 + f.phase) * f.sw * 0.35;
           f.y += f.s + f.vy;
-          if (f.y > H + 6) { f.y = -6; f.x = Math.random() * W; f.vx = 0; f.vy = 0; }
+          var settled = false;
+          if (f.vy > -1.5) {
+            for (var ci = 0; ci < cardRecs.length; ci++) {
+              var rec = cardRecs[ci];
+              if (f.x >= rec.x && f.x <= rec.x + rec.w && prevY < rec.y + 3 && f.y >= rec.y + 3) {
+                var pointerOnCard = pointer.x >= rec.x && pointer.x <= rec.x + rec.w && pointer.y >= rec.y && pointer.y <= rec.y + rec.h;
+                if (!pointerOnCard && rec.snow.length < 110) {
+                  var dxr = f.x - rec.x, col = 0;
+                  rec.snow.forEach(function (s) { if (Math.abs(s.dx - dxr) < 7) col++; });
+                  var layer = col >= 5 ? 3 + Math.floor(Math.random() * 3) : col;
+                  rec.snow.push({ dx: dxr, layer: layer, r: f.r });
+                  settled = true;
+                }
+                break;
+              }
+            }
+          }
+          if (settled) { flakes.splice(i, 1); continue; }
+          if (f.y > H + 6) { f.y = -6; f.x = Math.random() * Math.max(W, 1); f.vx = 0; f.vy = 0; }
           if (f.x > W + 6) f.x = -6; else if (f.x < -6) f.x = W + 6;
           ctx.globalAlpha = 0.35 + (f.r / 3.2) * 0.55;
           ctx.beginPath();
           ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
           ctx.fill();
         }
+        // пополнение снегопада по мере посадки на карточки
+        while (flakes.length < 150) flakes.push(newFlake(true));
+        // осевший снег шапкой на карточках
+        ctx.fillStyle = "#ffffff";
+        cardRecs.forEach(function (rec) {
+          if (!rec.snow.length) return;
+          rec.snow.forEach(function (s) {
+            ctx.globalAlpha = 0.92;
+            ctx.beginPath();
+            ctx.ellipse(rec.x + s.dx, rec.y + 3 + s.layer * 2.6, s.r * 1.5, s.r * 0.75, 0, 0, Math.PI * 2);
+            ctx.fill();
+          });
+        });
         ctx.globalAlpha = 1;
       }
       requestAnimationFrame(tick);
