@@ -926,7 +926,7 @@
     function newFlake(top) {
       return {
         x: Math.random() * Math.max(W, 1), y: top ? -6 : Math.random() * Math.max(H, 1),
-        r: Math.random() * 2.2 + 0.7, s: Math.random() * 0.9 + 0.35,
+        r: Math.random() * 1.5 + 0.6, s: Math.random() * 0.9 + 0.35,
         vx: 0, vy: 0, phase: Math.random() * Math.PI * 2, sw: Math.random() * 0.8 + 0.2
       };
     }
@@ -935,7 +935,7 @@
       H = canvas.height = window.innerHeight;
     }
     resize();
-    var initCount = Math.min(220, Math.max(70, Math.floor(W / 6)));
+    var initCount = Math.min(150, Math.max(45, Math.floor(W / 10)));
     for (var fi = 0; fi < initCount; fi++) flakes.push(newFlake(false));
     window.addEventListener("resize", resize);
 
@@ -1038,20 +1038,20 @@
           if (settled) { flakes.splice(i, 1); continue; }
           if (f.y > H + 6) { f.y = -6; f.x = Math.random() * Math.max(W, 1); f.vx = 0; f.vy = 0; }
           if (f.x > W + 6) f.x = -6; else if (f.x < -6) f.x = W + 6;
-          ctx.globalAlpha = 0.35 + (f.r / 3.2) * 0.55;
+          ctx.globalAlpha = 0.2 + (f.r / 2.4) * 0.42;
           ctx.beginPath();
           ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
           ctx.fill();
         }
         // пополнение снегопада по мере посадки на карточки
-        while (flakes.length < 210) flakes.push(newFlake(true));
+        while (flakes.length < 150) flakes.push(newFlake(true));
         // осевший снег шапкой на карточках: растущий белый слой + комочки поверх
         ctx.fillStyle = "#ffffff";
         cardRecs.forEach(function (rec) {
           if (!rec.snow.length) return;
-          var capH = Math.min(16, 4 + rec.snow.length * 0.16);
+          var capH = Math.min(13, 3 + rec.snow.length * 0.12);
           var grad = ctx.createLinearGradient(0, rec.y, 0, rec.y + capH + 8);
-          grad.addColorStop(0, "rgba(255,255,255,.55)");
+          grad.addColorStop(0, "rgba(255,255,255,.38)");
           grad.addColorStop(1, "rgba(255,255,255,0)");
           ctx.globalAlpha = 1;
           ctx.fillStyle = grad;

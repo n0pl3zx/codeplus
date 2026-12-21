@@ -492,6 +492,7 @@ html.newyear .cat-pill.is-active .count{color:#2b1000}
 html[data-theme="light"] .garland-wire{stroke:rgba(21,74,45,.6)}
 .bulb-svg{animation:twinkle 1.6s ease-in-out infinite alternate}
 @keyframes twinkle{from{opacity:.45} to{opacity:1}}
-.snow-canvas{position:fixed; inset:0; z-index:89; pointer-events:none}
+/* снег поверх карточек (z auto), но под шапкой (60) и тулбаром каталога (30) — без шума на интерфейсе */
+.snow-canvas{position:fixed; inset:0; z-index:25; pointer-events:none}
 @media (max-width:640px){ .hero .garland-svg{height:56px} }
 [hidden]{display:none!important}
