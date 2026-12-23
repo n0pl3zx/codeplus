@@ -1030,6 +1030,7 @@
     var W = 0, H = 0, flakes = [], cardRecs = [], lastRectRefresh = -9999;
     var snowStore = new Map();   // снег живёт на самой карточке, а не на её координатах
     var rectsDirty = true;       // при скролле пересчитываем позиции сразу, иначе снег висит там, где карточки уже нет
+    var lastScrollAt = -9999, wasScrolling = false;
     function newFlake(top) {
       var depth = Math.random(); // 0 — далёкий план, 1 — крупный снег у камеры
       return {
@@ -1053,7 +1054,7 @@
     var initCount = Math.min(190, Math.max(60, Math.floor(W / 8)));
     for (var fi = 0; fi < initCount; fi++) flakes.push(newFlake(false));
     window.addEventListener("resize", function () { resize(); rectsDirty = true; });
-    window.addEventListener("scroll", function () { rectsDirty = true; }, { passive: true });
+    window.addEventListener("scroll", function () { rectsDirty = true; lastScrollAt = performance.now(); }, { passive: true });
 
     function refreshRects() {
       var vh = window.innerHeight;
@@ -1129,6 +1130,12 @@
     window.addEventListener("pointerdown", poke, { passive: true }); // тап по телефону
 
     (function tick(t) {
+      // пока листаем — снег незаметно уходит (opacity), по окончании скролла плавно возвращается
+      var scrollingNow = t - lastScrollAt < 160;
+      if (scrollingNow !== wasScrolling) {
+        wasScrolling = scrollingNow;
+        canvas.style.opacity = scrollingNow ? "0.08" : "1";
+      }
       if (!document.hidden && !document.documentElement.classList.contains("theme-switching")) {
         // во время скролла пересчёт не чаще ~10 раз в секунду (не дёргаем layout каждый кадр)
         if ((rectsDirty && t - lastRectRefresh > 90) || t - lastRectRefresh > 600) { refreshRects(); rectsDirty = false; lastRectRefresh = t; }
@@ -1147,7 +1154,7 @@
           f.y += f.s + f.vy;
           f.rot += f.rotSpeed;
           var settled = false;
-          if (f.vy > -1.5) {
+          if (f.vy > -1.5 && !wasScrolling) {
             for (var ci = 0; ci < cardRecs.length; ci++) {
               var rec = cardRecs[ci];
               // верхняя полоса карточки — зона накопления снега
