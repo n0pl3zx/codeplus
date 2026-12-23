@@ -906,6 +906,25 @@
   function initNewYear() {
     var now = new Date();
     var active = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 3);
+    (function () {
+      if (!(now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 5))) return;
+      var meter = document.createElement("div");
+      meter.className = "perf-meter";
+      meter.setAttribute("aria-hidden", "true");
+      document.body.appendChild(meter);
+      var frames = 0, last = performance.now();
+      (function loop(t) {
+        frames++;
+        if (t - last >= 500) {
+          meter.textContent = Math.round(frames * 1000 / (t - last)) + " FPS";
+          frames = 0;
+          last = t;
+          var n2 = new Date();
+          if (n2.getMonth() === 0 && n2.getDate() > 5) { meter.remove(); return; }
+        }
+        requestAnimationFrame(loop);
+      })(performance.now());
+    })();
     if (!active) return;
     document.documentElement.classList.add("newyear");
     var nyEl = document.getElementById("nyCountdown");
@@ -989,10 +1008,18 @@
     var snowStore = new Map();   // снег живёт на самой карточке, а не на её координатах
     var rectsDirty = true;       // при скролле пересчитываем позиции сразу, иначе снег висит там, где карточки уже нет
     function newFlake(top) {
+      var depth = Math.random(); // 0 — далёкий план, 1 — крупный снег у камеры
       return {
         x: Math.random() * Math.max(W, 1), y: top ? -6 : Math.random() * Math.max(H, 1),
-        r: Math.random() * 1.5 + 0.6, s: Math.random() * 0.9 + 0.35,
-        vx: 0, vy: 0, phase: Math.random() * Math.PI * 2, sw: Math.random() * 0.8 + 0.2
+        depth: depth,
+        r: 0.6 + depth * 2.0,
+        s: 0.35 + depth * 1.5,
+        vx: 0, vy: 0,
+        phase: Math.random() * Math.PI * 2,
+        swayAmp: 0.25 + depth * 1.1,
+        swayFreq: 0.0007 + depth * 0.0011,
+        rot: Math.random() * Math.PI,
+        rotSpeed: (Math.random() - 0.5) * 0.03 * (0.4 + depth)
       };
     }
     function resize() {
@@ -1023,13 +1050,12 @@
       var n = rec.snow.length;
       if (!n) return 0;
       rec.snow.forEach(function (s) {
-        flakes.push({
-          x: rec.x + s.dx, y: rec.y + 3 + s.layer * 2.6,
-          r: s.r, s: Math.random() * 0.9 + 0.5,
-          vx: (Math.random() * 3.4 - 1.7) + (pvx || 0) * 0.06,
-          vy: Math.random() * 1.6 - 0.4,
-          phase: Math.random() * Math.PI * 2, sw: Math.random() * 0.8 + 0.2
-        });
+        var nf = newFlake(false);
+        nf.x = rec.x + s.dx;
+        nf.y = rec.y + 3 + s.layer * 3.0;
+        nf.vx = (Math.random() * 3.4 - 1.7) + (pvx || 0) * 0.06;
+        nf.vy = Math.random() * 1.6 - 0.4;
+        flakes.push(nf);
       });
       rec.snow.length = 0;
       if (flakes.length > 260) flakes.splice(0, flakes.length - 260);
@@ -1077,6 +1103,7 @@
         if ((rectsDirty && t - lastRectRefresh > 90) || t - lastRectRefresh > 600) { refreshRects(); rectsDirty = false; lastRectRefresh = t; }
         ctx.clearRect(0, 0, W, H);
         ctx.fillStyle = "#ffffff";
+        var wind = Math.sin(t * 0.00013) * 0.55 + Math.sin(t * 0.00047 + 1.7) * 0.4; // порывы ветра
         // падающий снег + посадка на карточки
         for (var i = flakes.length - 1; i >= 0; i--) {
           var f = flakes[i];
@@ -1085,8 +1112,9 @@
           f.vy *= 0.9;
           if (f.vx > 8) f.vx = 8; else if (f.vx < -8) f.vx = -8;
           if (f.vy > 8) f.vy = 8; else if (f.vy < -8) f.vy = -8;
-          f.x += f.vx + Math.sin(t / 1400 + f.phase) * f.sw * 0.35;
+          f.x += f.vx + Math.sin(t * f.swayFreq + f.phase) * f.swayAmp * 0.55 + wind * (0.25 + f.depth * 0.75);
           f.y += f.s + f.vy;
+          f.rot += f.rotSpeed;
           var settled = false;
           if (f.vy > -1.5) {
             for (var ci = 0; ci < cardRecs.length; ci++) {
@@ -1098,7 +1126,7 @@
                   var dxr = f.x - rec.x, col = 0;
                   rec.snow.forEach(function (s) { if (Math.abs(s.dx - dxr) < 7) col++; });
                   var layer = col >= 5 ? 3 + Math.floor(Math.random() * 3) : col;
-                  rec.snow.push({ dx: dxr, layer: layer, r: f.r });
+                  rec.snow.push({ dx: dxr, layer: layer, r: Math.min(f.r, 2.3) });
                   settled = true;
                 }
                 break;
@@ -1108,10 +1136,31 @@
           if (settled) { flakes.splice(i, 1); continue; }
           if (f.y > H + 6) { f.y = -6; f.x = Math.random() * Math.max(W, 1); f.vx = 0; f.vy = 0; }
           if (f.x > W + 6) f.x = -6; else if (f.x < -6) f.x = W + 6;
-          ctx.globalAlpha = 0.2 + (f.r / 2.4) * 0.42;
-          ctx.beginPath();
-          ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-          ctx.fill();
+          ctx.globalAlpha = 0.22 + f.depth * 0.6;
+          if (f.r >= 1.7) {
+            // крупный снег у камеры — снежинка-звёздочка с вращением
+            ctx.save();
+            ctx.translate(f.x, f.y);
+            ctx.rotate(f.rot);
+            ctx.strokeStyle = "#ffffff";
+            ctx.lineWidth = Math.max(0.8, f.r * 0.42);
+            ctx.lineCap = "round";
+            ctx.beginPath();
+            for (var sp = 0; sp < 3; sp++) {
+              var a = sp * Math.PI / 3;
+              ctx.moveTo(Math.cos(a) * f.r * 1.5, Math.sin(a) * f.r * 1.5);
+              ctx.lineTo(-Math.cos(a) * f.r * 1.5, -Math.sin(a) * f.r * 1.5);
+            }
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(0, 0, f.r * 0.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+          } else {
+            ctx.beginPath();
+            ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+            ctx.fill();
+          }
         }
         // пополнение снегопада по мере посадки на карточки
         while (flakes.length < 150) flakes.push(newFlake(true));
@@ -1132,7 +1181,7 @@
           rec.snow.forEach(function (s) {
             ctx.globalAlpha = 0.92;
             ctx.beginPath();
-            ctx.ellipse(rec.x + s.dx, rec.y + 3 + s.layer * 2.6, s.r * 1.5, s.r * 0.75, 0, 0, Math.PI * 2);
+            ctx.ellipse(rec.x + s.dx, rec.y + 3 + s.layer * 3.0, s.r * 1.6, s.r * 0.8, 0, 0, Math.PI * 2);
             ctx.fill();
           });
         });
