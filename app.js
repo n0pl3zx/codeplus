@@ -1036,7 +1036,7 @@
         x: Math.random() * Math.max(W, 1), y: top ? -6 : Math.random() * Math.max(H, 1),
         depth: depth,
         r: 0.6 + depth * 2.0,
-        s: 0.35 + depth * 1.5,
+        s: 0.5 + depth * 1.9,
         vx: 0, vy: 0,
         phase: Math.random() * Math.PI * 2,
         swayAmp: 0.25 + depth * 1.1,
@@ -1050,7 +1050,7 @@
       H = canvas.height = window.innerHeight;
     }
     resize();
-    var initCount = Math.min(150, Math.max(45, Math.floor(W / 10)));
+    var initCount = Math.min(190, Math.max(60, Math.floor(W / 8)));
     for (var fi = 0; fi < initCount; fi++) flakes.push(newFlake(false));
     window.addEventListener("resize", function () { resize(); rectsDirty = true; });
     window.addEventListener("scroll", function () { rectsDirty = true; }, { passive: true });
@@ -1061,13 +1061,14 @@
       Array.prototype.slice.call(document.querySelectorAll(".repo-card, .mine-card")).forEach(function (el) {
         var r = el.getBoundingClientRect();
         if (!(r.top + r.height > -60 && r.top < vh + 60 && r.width > 0)) return; // за пределами экрана
-        var snow = snowStore.get(el);
-        if (!snow) { snow = []; snowStore.set(el, snow); }
+        // ключ — имя репозитория: снег переживает перерендер DOM (фильтр, живой рефреш, порции)
+        var key = el.dataset.full || "";
+        var snow = snowStore.get(key);
+        if (!snow) { snow = []; snowStore.set(key, snow); }
         next.push({ el: el, x: r.left, y: r.top, w: r.width, h: r.height, snow: snow });
       });
       cardRecs = next;
-      // забываем снег карточек, удалённых из DOM (после фильтра или смены порции)
-      snowStore.forEach(function (_, el) { if (!el.isConnected) snowStore.delete(el); });
+      while (snowStore.size > 400) snowStore.delete(snowStore.keys().next().value);
     }
     function shakeCard(rec, pvx) {
       var n = rec.snow.length;
@@ -1075,7 +1076,7 @@
       rec.snow.forEach(function (s) {
         var nf = newFlake(false);
         nf.x = rec.x + s.dx;
-        nf.y = rec.y + 3 + s.layer * 3.0;
+        nf.y = rec.y + 3 + s.layer * 3.2;
         nf.vx = (Math.random() * 3.4 - 1.7) + (pvx || 0) * 0.06;
         nf.vy = Math.random() * 1.6 - 0.4;
         flakes.push(nf);
@@ -1143,7 +1144,7 @@
             for (var ci = 0; ci < cardRecs.length; ci++) {
               var rec = cardRecs[ci];
               // верхняя полоса карточки — зона накопления снега
-              if (f.x >= rec.x && f.x <= rec.x + rec.w && f.y >= rec.y + 3 && f.y <= rec.y + 28) {
+              if (f.x >= rec.x && f.x <= rec.x + rec.w && f.y >= rec.y + 3 && f.y <= rec.y + 40) {
                 var pointerOnCard = pointer.x >= rec.x && pointer.x <= rec.x + rec.w && pointer.y >= rec.y && pointer.y <= rec.y + rec.h;
                 if (!pointerOnCard && rec.snow.length < 110) {
                   var dxr = f.x - rec.x, col = 0;
@@ -1186,12 +1187,12 @@
           }
         }
         // пополнение снегопада по мере посадки на карточки
-        while (flakes.length < 150) flakes.push(newFlake(true));
+        while (flakes.length < 190) flakes.push(newFlake(true));
         // осевший снег шапкой на карточках: растущий белый слой + комочки поверх
         ctx.fillStyle = "#ffffff";
         cardRecs.forEach(function (rec) {
           if (!rec.snow.length) return;
-          var capH = Math.min(13, 3 + rec.snow.length * 0.12);
+          var capH = Math.min(17, 4 + rec.snow.length * 0.22);
           var grad = ctx.createLinearGradient(0, rec.y, 0, rec.y + capH + 8);
           grad.addColorStop(0, "rgba(255,255,255,.38)");
           grad.addColorStop(1, "rgba(255,255,255,0)");
@@ -1204,7 +1205,7 @@
           rec.snow.forEach(function (s) {
             ctx.globalAlpha = 0.92;
             ctx.beginPath();
-            ctx.ellipse(rec.x + s.dx, rec.y + 3 + s.layer * 3.0, s.r * 1.6, s.r * 0.8, 0, 0, Math.PI * 2);
+            ctx.ellipse(rec.x + s.dx, rec.y + 3 + s.layer * 3.2, s.r * 2.1, s.r * 1.0, 0, 0, Math.PI * 2);
             ctx.fill();
           });
         });
