@@ -1070,26 +1070,33 @@
       cardRecs = next;
       while (snowStore.size > 400) snowStore.delete(snowStore.keys().next().value);
     }
-    function shakeCard(rec, pvx) {
-      var n = rec.snow.length;
-      if (!n) return 0;
-      rec.snow.forEach(function (s) {
+    // Локальное стряхивание: сносит только снег в радиусе от курсора/тапа, остальная шапка остаётся
+    function shakeCard(rec, pvx, cx, cy, radius) {
+      var n = 0;
+      for (var i = rec.snow.length - 1; i >= 0; i--) {
+        var s = rec.snow[i];
+        var sx = rec.x + s.dx, sy = rec.y + 3 + s.layer * 3.2 + (s.jy || 0);
+        if (cx != null) {
+          var dx = sx - cx, dy = sy - cy;
+          if (dx * dx + dy * dy > radius * radius) continue;
+        }
         var nf = newFlake(false);
-        nf.x = rec.x + s.dx;
-        nf.y = rec.y + 3 + s.layer * 3.2;
+        nf.x = sx;
+        nf.y = sy;
         nf.vx = (Math.random() * 3.4 - 1.7) + (pvx || 0) * 0.06;
         nf.vy = Math.random() * 1.6 - 0.4;
         flakes.push(nf);
-      });
-      rec.snow.length = 0;
-      if (flakes.length > 260) flakes.splice(0, flakes.length - 260);
+        rec.snow.splice(i, 1);
+        n++;
+      }
+      if (flakes.length > 280) flakes.splice(0, flakes.length - 280);
       return n;
     }
-    function shakeAt(x, y, pvx) {
+    function shakeAt(x, y, pvx, radius) {
       var shaken = 0;
       cardRecs.forEach(function (rec) {
         if (x >= rec.x - 4 && x <= rec.x + rec.w + 4 && y >= rec.y - 4 && y <= rec.y + rec.h + 4) {
-          shaken += shakeCard(rec, pvx);
+          shaken += shakeCard(rec, pvx, x, y, radius || 95);
         }
       });
       return shaken;
@@ -1104,7 +1111,7 @@
       pointer.vy = pvy;
       pointer.x = nx;
       pointer.y = ny;
-      shakeAt(nx, ny, pvx); // тап/курсор по карточке стряхивает её снег
+      shakeAt(nx, ny, pvx, e.type === "pointerdown" ? 150 : 95); // движение/тап стряхивает снег вокруг курсора
       var R = 115, R2 = R * R;
       for (var i = 0; i < flakes.length; i++) {
         var f = flakes[i];
@@ -1150,7 +1157,7 @@
                   var dxr = f.x - rec.x, col = 0;
                   rec.snow.forEach(function (s) { if (Math.abs(s.dx - dxr) < 7) col++; });
                   var layer = col >= 5 ? 3 + Math.floor(Math.random() * 3) : col;
-                  rec.snow.push({ dx: dxr, layer: layer, r: Math.min(f.r, 2.3) });
+                  rec.snow.push({ dx: dxr, layer: layer, r: Math.min(f.r, 2.3), jy: Math.random() * 2 - 1, rot: (Math.random() - 0.5) * 0.7 });
                   settled = true;
                 }
                 break;
@@ -1195,7 +1202,7 @@
           rec.snow.forEach(function (s) {
             ctx.globalAlpha = 0.92;
             ctx.beginPath();
-            ctx.ellipse(rec.x + s.dx, rec.y + 3 + s.layer * 3.2, s.r * 2.1, s.r * 1.0, 0, 0, Math.PI * 2);
+            ctx.ellipse(rec.x + s.dx, rec.y + 3 + s.layer * 3.2 + (s.jy || 0), s.r * 2.1, s.r * 1.0, s.rot || 0, 0, Math.PI * 2);
             ctx.fill();
           });
         });
