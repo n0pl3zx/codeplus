@@ -483,6 +483,11 @@ html.newyear .glow-a{background:rgba(251,191,36,.3)}
 html.newyear .glow-b{background:rgba(52,211,153,.26)}
 html.newyear .glow-c{background:rgba(244,63,94,.24)}
 html.newyear .eyebrow::after{content:" · новогодняя подборка ✦ до 3 января"}
+.ny-countdown{
+  display:inline-flex; align-items:center; gap:8px; margin:0 0 20px; padding:8px 16px; border-radius:999px;
+  border:1px solid color-mix(in srgb,var(--amber) 55%,transparent); background:color-mix(in srgb,var(--amber) 12%,transparent);
+  color:var(--amber); font-weight:800; font-size:14px; font-family:"Manrope",sans-serif; box-shadow:0 0 22px color-mix(in srgb,var(--amber) 25%,transparent);
+}
 html.newyear .terminal{border-color:rgba(251,191,36,.5); box-shadow:0 34px 90px rgba(0,0,0,.6), 0 0 70px rgba(251,191,36,.16), 0 0 34px rgba(52,211,153,.12)}
 html.newyear .toast{border-color:rgba(251,191,36,.55); box-shadow:0 18px 44px rgba(0,0,0,.5), 0 0 26px rgba(251,191,36,.22)}
 html.newyear .cat-pill.is-active{color:#2b1000}

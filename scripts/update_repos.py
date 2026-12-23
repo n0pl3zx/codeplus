@@ -24,6 +24,7 @@ import json
 import os
 import sys
 import time
+from datetime import datetime, timezone
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -243,8 +244,24 @@ def main():
         weakest = min(candidates, key=lambda r: r.get("stargazers_count") or 0)
         out.remove(weakest)
 
+    # Страховка от просадки: если в этот раз API/дискавери дали меньше, чем в
+    # прошлом снимке (лимиты, сбои сети) — добираем недостающие из старого
+    # снимка, чтобы каталог никогда не уменьшался из-за транзиентных ошибок.
+    floor_count = min(target_total, len(old))
+    if len(out) < floor_count:
+        have = {r["full_name"].lower() for r in out}
+        for r in sorted(old.values(), key=lambda x: -(x.get("stargazers_count") or 0)):
+            if len(out) >= floor_count:
+                break
+            k = (r.get("full_name") or "").lower()
+            if k and k not in have:
+                out.append(r)
+                have.add(k)
+
     out.sort(key=lambda r: -(r.get("stargazers_count") or 0))
-    js = "window.CODEPLUS_FALLBACK = " + json.dumps(out, ensure_ascii=False, indent=1) + ";\n"
+    stamp = datetime.now(timezone.utc).isoformat()
+    js = ("window.CODEPLUS_SNAPSHOT_AT = " + json.dumps(stamp) + ";\n"
+          "window.CODEPLUS_FALLBACK = " + json.dumps(out, ensure_ascii=False, indent=1) + ";\n")
     with open(OUT_JS, "w", encoding="utf-8") as f:
         f.write(js)
     from collections import Counter

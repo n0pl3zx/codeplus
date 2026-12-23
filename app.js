@@ -77,6 +77,12 @@
     try { return new Date(iso).toLocaleDateString("ru-RU", { day: "numeric", month: "long", year: "numeric" }); }
     catch (e) { return iso.slice(0, 10); }
   }
+  function fmtSnapshot(ts) {
+    if (!ts) return "";
+    try {
+      return new Date(ts).toLocaleString("ru-RU", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+    } catch (e) { return ""; }
+  }
   function fmtSizeKB(kb) {
     kb = Number(kb) || 0;
     if (kb < 1024) return kb + " КБ";
@@ -361,7 +367,10 @@
     if (liveStatus === "live") parts.push("данные GitHub API · " + timeAgo(new Date(lastLiveTs).toISOString()));
     else if (liveStatus === "partial") parts.push("частично обновлено с GitHub API");
     else parts.push("встроенный снимок (автообновление при доступе к API)");
+    var snapAt = fmtSnapshot(window.CODEPLUS_SNAPSHOT_AT);
+    if (snapAt) parts.push("снимок от бота: " + snapAt);
     $("#resultsMeta").textContent = parts.join(" · ");
+    syncUrl();
 
     // live-индикатор в hero
     var dot = $("#liveDot"), txt = $("#liveStatus");
@@ -619,6 +628,45 @@
     renderAll();
   }
 
+  /* Фильтры/поиск живут в URL (?q=&cat=&lang=&sort=&view=&fav=1) — ссылками можно делиться */
+  function applyUrlParams() {
+    var p;
+    try { p = new URLSearchParams(location.search); } catch (e) { return; }
+    var q = p.get("q");
+    if (q) {
+      state.q = q;
+      var hs = $("#heroSearch"), cs = $("#catalogSearch");
+      if (hs) hs.value = q;
+      if (cs) cs.value = q;
+    }
+    var cat = p.get("cat");
+    if (cat && (cat === "Все" || CATEGORIES.indexOf(cat) >= 0)) state.cat = cat;
+    var lang = p.get("lang");
+    if (lang) state.lang = lang;
+    var sort = p.get("sort");
+    if (sort && ["stars", "forks", "updated", "created", "name"].indexOf(sort) >= 0) state.sort = sort;
+    var view = p.get("view");
+    if (view === "list" || view === "grid") state.view = view;
+    if (p.get("fav") === "1") {
+      state.favOnly = true;
+      var ft = $("#favToggle");
+      if (ft) { ft.setAttribute("aria-pressed", "true"); ft.classList.add("is-pressed"); }
+    }
+  }
+  function syncUrl() {
+    try {
+      var p = new URLSearchParams();
+      if (state.q) p.set("q", state.q);
+      if (state.cat && state.cat !== "Все") p.set("cat", state.cat);
+      if (state.lang && state.lang !== "Все языки") p.set("lang", state.lang);
+      if (state.sort && state.sort !== "stars") p.set("sort", state.sort);
+      if (state.view === "list") p.set("view", "list");
+      if (state.favOnly) p.set("fav", "1");
+      var qs = p.toString();
+      history.replaceState(null, "", location.pathname + (qs ? "?" + qs : "") + location.hash);
+    } catch (e) { /* file:// и прочие экзотики — просто без синхронизации URL */ }
+  }
+
   function bindEvents() {
     var heroSearch = $("#heroSearch"), catSearch = $("#catalogSearch");
     function syncSearch(v, source) {
@@ -663,6 +711,11 @@
       this.setAttribute("aria-pressed", String(state.favOnly));
       this.classList.toggle("is-pressed", state.favOnly);
       renderCatalog(getRepos());
+    });
+    $("#randomBtn").addEventListener("click", function () {
+      var list = getFiltered(getRepos());
+      if (!list.length) { toast("В текущей подборке пусто — измените фильтры", true); return; }
+      openDrawer(list[Math.floor(Math.random() * list.length)].full_name);
     });
     $("#viewGrid").addEventListener("click", function () { setView("grid"); });
     $("#viewList").addEventListener("click", function () { setView("list"); });
@@ -855,6 +908,16 @@
     var active = now.getMonth() === 11 || (now.getMonth() === 0 && now.getDate() <= 3);
     if (!active) return;
     document.documentElement.classList.add("newyear");
+    var nyEl = document.getElementById("nyCountdown");
+    if (nyEl) {
+      if (now.getMonth() === 11) {
+        var days = Math.ceil((new Date(now.getFullYear() + 1, 0, 1) - now) / 864e5);
+        nyEl.textContent = "✦ До Нового года — " + days + " " + plural(days, "день", "дня", "дней");
+      } else {
+        nyEl.textContent = "✦ С Новым годом! Новогодняя тема — до 3 января";
+      }
+      nyEl.hidden = false;
+    }
 
     // Гирлянда: провисающие дуги-провода с лампочками на ножках над hero (svg, несколько провисов)
     var hero = document.querySelector(".hero");
@@ -1082,6 +1145,7 @@
   /* ---------------- init ---------------- */
   function init() {
     initNewYear();
+    applyUrlParams();
     $("#year").textContent = new Date().getFullYear();
     var savedTheme = storeGet(LS.theme, null);
     var initial = savedTheme || (window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
