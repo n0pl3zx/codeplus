@@ -838,12 +838,35 @@
       renderAll();
     });
 
-    // тема
+    // тема (плавное переключение — см. switchTheme)
     $("#themeToggle").addEventListener("click", function () {
       var cur = document.documentElement.getAttribute("data-theme") === "light" ? "dark" : "light";
-      applyTheme(cur);
-      storeSet(LS.theme, cur);
+      switchTheme(cur);
     });
+  }
+
+  var themeSwitchInProgress = false;
+  function switchTheme(next) {
+    if (themeSwitchInProgress) return;
+    themeSwitchInProgress = true;
+    var root = document.documentElement;
+    root.classList.add("theme-switching"); // отключаем transition'ы DOM на время переключения
+    var overlay = document.createElement("div");
+    overlay.className = "theme-fade";
+    overlay.style.background = next === "dark" ? "#070a12" : "#edf1f9";
+    overlay.setAttribute("aria-hidden", "true");
+    document.body.appendChild(overlay);
+    requestAnimationFrame(function () { overlay.classList.add("on"); });
+    setTimeout(function () {
+      applyTheme(next); // сама смена темы происходит под непрозрачным оверлеем
+      storeSet(LS.theme, next);
+    }, 260);
+    setTimeout(function () { overlay.classList.add("off"); }, 300);
+    setTimeout(function () {
+      overlay.remove();
+      root.classList.remove("theme-switching");
+      themeSwitchInProgress = false;
+    }, 640);
   }
 
   function applyTheme(t) {
@@ -1037,7 +1060,7 @@
       var next = [];
       Array.prototype.slice.call(document.querySelectorAll(".repo-card, .mine-card")).forEach(function (el) {
         var r = el.getBoundingClientRect();
-        if (!(r.y + r.h > -60 && r.y < vh + 60 && r.width > 0)) return; // за пределами экрана
+        if (!(r.top + r.height > -60 && r.top < vh + 60 && r.width > 0)) return; // за пределами экрана
         var snow = snowStore.get(el);
         if (!snow) { snow = []; snowStore.set(el, snow); }
         next.push({ el: el, x: r.left, y: r.top, w: r.width, h: r.height, snow: snow });
@@ -1098,7 +1121,7 @@
     window.addEventListener("pointerdown", poke, { passive: true }); // тап по телефону
 
     (function tick(t) {
-      if (!document.hidden) {
+      if (!document.hidden && !document.documentElement.classList.contains("theme-switching")) {
         // во время скролла пересчёт не чаще ~10 раз в секунду (не дёргаем layout каждый кадр)
         if ((rectsDirty && t - lastRectRefresh > 90) || t - lastRectRefresh > 600) { refreshRects(); rectsDirty = false; lastRectRefresh = t; }
         ctx.clearRect(0, 0, W, H);

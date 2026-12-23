@@ -261,7 +261,7 @@ button.is-pressed, .btn[aria-pressed="true"]{background:var(--glass-strong); bor
   padding:19px; display:flex; flex-direction:column; gap:9px; position:relative; overflow:hidden; cursor:pointer;
   animation:cardIn .45s cubic-bezier(.2,.8,.2,1) both;
   transition:border-color .18s, transform .18s, box-shadow .18s;
-  backdrop-filter:blur(6px);
+  /* без backdrop-filter: 240 карточек с блюром убивали фреймрейт при любом репейнте (смена темы, скролл) */
 }
 .repo-card::before{content:""; position:absolute; top:0; left:0; right:0; height:2px; background:var(--grad); opacity:0; transition:opacity .2s}
 .repo-card::after{
@@ -506,4 +506,9 @@ html[data-theme="light"] .garland-wire{stroke:rgba(21,74,45,.6)}
   padding:5px 9px; backdrop-filter:blur(6px);
 }
 @media (max-width:640px){ .hero .garland-svg{height:56px} }
+/* плавная смена темы: один фейд-оверлей вместо перерисовки/transition'ов всего DOM */
+.theme-fade{position:fixed; inset:0; z-index:200; opacity:0; pointer-events:none; transition:opacity .25s ease}
+.theme-fade.on{opacity:1}
+.theme-fade.off{opacity:0; transition-duration:.32s}
+html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after{transition:none!important; animation:none!important}
 [hidden]{display:none!important}
