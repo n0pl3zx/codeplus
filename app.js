@@ -860,13 +860,13 @@
     setTimeout(function () {
       applyTheme(next); // сама смена темы происходит под непрозрачным оверлеем
       storeSet(LS.theme, next);
-    }, 260);
-    setTimeout(function () { overlay.classList.add("off"); }, 300);
+    }, 300);
+    setTimeout(function () { overlay.classList.add("off"); }, 340);
     setTimeout(function () {
       overlay.remove();
       root.classList.remove("theme-switching");
       themeSwitchInProgress = false;
-    }, 640);
+    }, 800);
   }
 
   function applyTheme(t) {

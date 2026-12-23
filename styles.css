@@ -507,8 +507,10 @@ html[data-theme="light"] .garland-wire{stroke:rgba(21,74,45,.6)}
 }
 @media (max-width:640px){ .hero .garland-svg{height:56px} }
 /* плавная смена темы: один фейд-оверлей вместо перерисовки/transition'ов всего DOM */
-.theme-fade{position:fixed; inset:0; z-index:200; opacity:0; pointer-events:none; transition:opacity .25s ease}
+.theme-fade{position:fixed; inset:0; z-index:200; opacity:0; pointer-events:none; transition:opacity .3s ease}
 .theme-fade.on{opacity:1}
-.theme-fade.off{opacity:0; transition-duration:.32s}
-html.theme-switching *, html.theme-switching *::before, html.theme-switching *::after{transition:none!important; animation:none!important}
+.theme-fade.off{opacity:0; transition-duration:.42s}
+html.theme-switching *:not(.theme-fade), html.theme-switching *::before, html.theme-switching *::after{transition:none!important; animation:none!important}
+/* на время смены темы блюр крупных панелей отключаем: один тяжёлый репейнт вместо просадки кадров */
+html.theme-switching .site-header, html.theme-switching .toolbar, html.theme-switching .hero-search{backdrop-filter:none!important; -webkit-backdrop-filter:none!important}
 [hidden]{display:none!important}
