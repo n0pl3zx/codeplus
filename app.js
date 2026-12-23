@@ -1188,20 +1188,10 @@
         }
         // пополнение снегопада по мере посадки на карточки
         while (flakes.length < 190) flakes.push(newFlake(true));
-        // осевший снег шапкой на карточках: растущий белый слой + комочки поверх
+        // осевший снег на карточках: только комочки-снежинки, без сплошной полосы-контура
         ctx.fillStyle = "#ffffff";
         cardRecs.forEach(function (rec) {
           if (!rec.snow.length) return;
-          var capH = Math.min(17, 4 + rec.snow.length * 0.22);
-          var grad = ctx.createLinearGradient(0, rec.y, 0, rec.y + capH + 8);
-          grad.addColorStop(0, "rgba(255,255,255,.38)");
-          grad.addColorStop(1, "rgba(255,255,255,0)");
-          ctx.globalAlpha = 1;
-          ctx.fillStyle = grad;
-          ctx.beginPath();
-          if (ctx.roundRect) ctx.roundRect(rec.x + 2, rec.y + 1, rec.w - 4, capH + 8, 8); else ctx.rect(rec.x + 2, rec.y + 1, rec.w - 4, capH + 8);
-          ctx.fill();
-          ctx.fillStyle = "#ffffff";
           rec.snow.forEach(function (s) {
             ctx.globalAlpha = 0.92;
             ctx.beginPath();
