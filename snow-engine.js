@@ -188,7 +188,7 @@
       }
       if (maxH < 0.6) continue;
       var baseY = rec.y + SURFACE_INSET;
-      var bottomY = baseY + 5; // снег немного заходит внутрь верха карточки и срастается с ней
+      var bottomY = rec.y + 5; // основание снега — у самой кромки карточки, заголовок не перекрываем
       function surfacePath(dy) {
         ctx.beginPath();
         ctx.moveTo(rec.x + 1, bottomY + dy);
@@ -196,7 +196,7 @@
         for (var j = 0; j < cols; j++) {
           var px = rec.x + j * COL_W + COL_W / 2;
           if (px > rec.x + rec.w - 1) break;
-          ctx.lineTo(px, baseY - sm[j] + dy);
+          ctx.lineTo(px, baseY - sm[j] * 0.75 + dy);
           lastX = px;
         }
         ctx.lineTo(Math.min(rec.x + rec.w - 1, lastX + COL_W), bottomY + dy);
@@ -208,7 +208,7 @@
       surfacePath(2.5);
       ctx.fill();
       // тело снега
-      var grad = ctx.createLinearGradient(0, baseY - maxH, 0, bottomY);
+      var grad = ctx.createLinearGradient(0, baseY - maxH * 0.75, 0, bottomY);
       grad.addColorStop(0, "rgba(255,255,255,.97)");
       grad.addColorStop(1, "rgba(255,255,255,.82)");
       ctx.fillStyle = grad;
@@ -222,7 +222,7 @@
         if (bx > rec.x + rec.w - 4) break;
         ctx.globalAlpha = 0.95;
         ctx.beginPath();
-        ctx.ellipse(bx, baseY - sm[b] + 1, COL_W * 0.8, Math.max(1.8, sm[b] * 0.22), 0, Math.PI, 0);
+        ctx.ellipse(bx, baseY - sm[b] * 0.75 + 1, COL_W * 0.8, Math.max(1.6, sm[b] * 0.16), 0, Math.PI, 0);
         ctx.fill();
       }
       // редкие блёстки на поверхности
@@ -232,7 +232,7 @@
         if (glint < 0.55) continue;
         ctx.globalAlpha = (glint - 0.55) * 1.4;
         ctx.beginPath();
-        ctx.arc(rec.x + s2 * COL_W + COL_W / 2, baseY - sm[s2] + 1, 1.6, 0, Math.PI * 2);
+        ctx.arc(rec.x + s2 * COL_W + COL_W / 2, baseY - sm[s2] * 0.75 + 1, 1.6, 0, Math.PI * 2);
         ctx.fill();
       }
     }
