@@ -172,22 +172,39 @@
   }
 
   function drawPiles() {
-    ctx.fillStyle = "#ffffff";
     for (var ci = 0; ci < cards.length; ci++) {
       var rec = cards[ci];
       var pile = piles.get(rec.key);
-      if (!pile) continue;
-      for (var c = 0; c < pile.hs.length; c++) {
-        var h = pile.hs[c];
-        if (h < 0.6) continue;
-        var x = rec.x + c * COL_W;
-        if (x > rec.x + rec.w) break;
-        ctx.globalAlpha = 0.92;
-        ctx.fillRect(x, rec.y + SURFACE_INSET - h, COL_W - 0.5, h);
-        ctx.beginPath();
-        ctx.ellipse(x + COL_W / 2, rec.y + SURFACE_INSET - h, COL_W * 0.55, Math.max(1.6, h * 0.18), 0, Math.PI, 0);
-        ctx.fill();
+      if (!pile || !pile.hs.length) continue;
+      var cols = pile.hs.length;
+      // сглаживаем высоты соседей — поверхность кучи получается живой волной, а не зубьями столбцов
+      var sm = new Array(cols);
+      var maxH = 0;
+      for (var c = 0; c < cols; c++) {
+        var prev = c > 0 ? pile.hs[c - 1] : pile.hs[c];
+        var next = c < cols - 1 ? pile.hs[c + 1] : pile.hs[c];
+        sm[c] = (prev + pile.hs[c] * 2 + next) / 4;
+        if (sm[c] > maxH) maxH = sm[c];
       }
+      if (maxH < 0.6) continue;
+      var baseY = rec.y + SURFACE_INSET;
+      var grad = ctx.createLinearGradient(0, baseY - maxH, 0, baseY);
+      grad.addColorStop(0, "rgba(255,255,255,.96)");
+      grad.addColorStop(1, "rgba(255,255,255,.78)");
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(rec.x + 1, baseY);
+      var lastX = rec.x + 1;
+      for (var j = 0; j < cols; j++) {
+        var px = rec.x + j * COL_W + COL_W / 2;
+        if (px > rec.x + rec.w - 1) break;
+        ctx.lineTo(px, baseY - sm[j]);
+        lastX = px;
+      }
+      ctx.lineTo(Math.min(rec.x + rec.w - 1, lastX + COL_W), baseY);
+      ctx.closePath();
+      ctx.fill();
     }
     ctx.globalAlpha = 1;
   }
