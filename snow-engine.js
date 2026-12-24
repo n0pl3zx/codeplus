@@ -41,39 +41,12 @@
     };
   }
 
+  // осевший снег храним списком отдельных снежинок на карточку (ключ — имя репозитория):
+  // рисуем их комочками у верхней кромки, без сплошных полос и контуров
   function pileFor(key) {
     var p = piles.get(key);
-    if (!p) { p = { hs: [] }; piles.set(key, p); }
+    if (!p) { p = []; piles.set(key, p); }
     return p;
-  }
-  function pileCol(pile, dx) {
-    var c = Math.floor(dx / COL_W);
-    if (c < 0) c = 0;
-    while (pile.hs.length <= c) pile.hs.push(0);
-    return c;
-  }
-  function addToPile(pile, col, amount) {
-    pile.hs[col] += amount;
-    // угол откоса: снег осыпается к соседям, пока склон не станет пологим
-    for (var k = 0; k < 3; k++) {
-      var changed = false;
-      for (var i = 0; i < pile.hs.length; i++) {
-        var nb = [i - 1, i + 1];
-        for (var j = 0; j < 2; j++) {
-          var n = nb[j];
-          if (n < 0 || n >= pile.hs.length) continue;
-          var diff = pile.hs[i] - pile.hs[n];
-          if (diff > 5) {
-            var move = Math.min(1.2, (diff - 5) / 2);
-            pile.hs[i] -= move;
-            pile.hs[n] += move;
-            changed = true;
-          }
-        }
-      }
-      if (!changed) break;
-    }
-    for (var q = 0; q < pile.hs.length; q++) if (pile.hs[q] > MAX_PILE) pile.hs[q] = MAX_PILE;
   }
 
   function refreshCards() {
@@ -94,28 +67,25 @@
     var burst = 0;
     for (var ci = 0; ci < cards.length; ci++) {
       var rec = cards[ci];
-      if (!(x >= rec.x - radius && x <= rec.x + rec.w + radius && y >= rec.y - 40 && y <= rec.y + rec.h)) continue;
+      if (!(x >= rec.x - radius && x <= rec.x + rec.w + radius && y >= rec.y - 10 && y <= rec.y + rec.h)) continue;
       var pile = piles.get(rec.key);
       if (!pile) continue;
-      for (var c = 0; c < pile.hs.length; c++) {
-        var h = pile.hs[c];
-        if (h <= 0.2) continue;
-        var wx = rec.x + c * COL_W + COL_W / 2;
-        var wy = rec.y + SURFACE_INSET - h / 2;
+      for (var si = pile.length - 1; si >= 0; si--) {
+        var s = pile[si];
+        var wx = rec.x + s.dx;
+        var wy = rec.y + SURFACE_INSET + s.layer * 3 + (s.jy || 0);
         var dx = wx - x, dy = wy - y;
         if (dx * dx + dy * dy > radius * radius) continue;
-        var removed = h * 0.85;
-        pile.hs[c] = h - removed;
-        var count = Math.min(4, Math.max(1, Math.round(removed / 2)));
-        for (var b = 0; b < count && flakes.length < MAX_FLAKES; b++) {
+        if (flakes.length < MAX_FLAKES) {
           var f = spawn(false);
-          f.x = wx + (Math.random() * 6 - 3);
+          f.x = wx;
           f.y = wy;
           f.vx = (Math.random() * 3 - 1.5) + (pvx || 0) * 0.07;
           f.vy = (Math.random() * 1.4 - 0.6) + (pvy || 0) * 0.03;
           flakes.push(f);
-          burst++;
         }
+        pile.splice(si, 1);
+        burst++;
       }
     }
     return burst;
@@ -171,68 +141,17 @@
     }
   }
 
-  function drawPiles(t) {
+  function drawSettled() {
+    ctx.fillStyle = "#ffffff";
     for (var ci = 0; ci < cards.length; ci++) {
       var rec = cards[ci];
       var pile = piles.get(rec.key);
-      if (!pile || !pile.hs.length) continue;
-      var cols = pile.hs.length;
-      // сглаживаем высоты соседей — поверхность кучи получается живой волной, а не зубьями столбцов
-      var sm = new Array(cols);
-      var maxH = 0;
-      for (var c = 0; c < cols; c++) {
-        var prev = c > 0 ? pile.hs[c - 1] : pile.hs[c];
-        var next = c < cols - 1 ? pile.hs[c + 1] : pile.hs[c];
-        sm[c] = (prev + pile.hs[c] * 2 + next) / 4;
-        if (sm[c] > maxH) maxH = sm[c];
-      }
-      if (maxH < 0.6) continue;
-      var baseY = rec.y + SURFACE_INSET;
-      var bottomY = rec.y + 5; // основание снега — у самой кромки карточки, заголовок не перекрываем
-      function surfacePath(dy) {
+      if (!pile || !pile.length) continue;
+      ctx.globalAlpha = 0.92;
+      for (var si = 0; si < pile.length; si++) {
+        var s = pile[si];
         ctx.beginPath();
-        ctx.moveTo(rec.x + 1, bottomY + dy);
-        var lastX = rec.x + 1;
-        for (var j = 0; j < cols; j++) {
-          var px = rec.x + j * COL_W + COL_W / 2;
-          if (px > rec.x + rec.w - 1) break;
-          ctx.lineTo(px, baseY - sm[j] * 0.75 + dy);
-          lastX = px;
-        }
-        ctx.lineTo(Math.min(rec.x + rec.w - 1, lastX + COL_W), bottomY + dy);
-        ctx.closePath();
-      }
-      // контактная тень под снегом — куча не висит в воздухе
-      ctx.globalAlpha = 1;
-      ctx.fillStyle = "rgba(0,0,0,.20)";
-      surfacePath(2.5);
-      ctx.fill();
-      // тело снега
-      var grad = ctx.createLinearGradient(0, baseY - maxH * 0.75, 0, bottomY);
-      grad.addColorStop(0, "rgba(255,255,255,.97)");
-      grad.addColorStop(1, "rgba(255,255,255,.82)");
-      ctx.fillStyle = grad;
-      surfacePath(0);
-      ctx.fill();
-      // бугры-комочки по поверхности
-      ctx.fillStyle = "#ffffff";
-      for (var b = 0; b < cols; b += 2) {
-        if (sm[b] < 1.6) continue;
-        var bx = rec.x + b * COL_W + COL_W / 2;
-        if (bx > rec.x + rec.w - 4) break;
-        ctx.globalAlpha = 0.95;
-        ctx.beginPath();
-        ctx.ellipse(bx, baseY - sm[b] * 0.75 + 1, COL_W * 0.8, Math.max(1.6, sm[b] * 0.16), 0, Math.PI, 0);
-        ctx.fill();
-      }
-      // редкие блёстки на поверхности
-      for (var s2 = 0; s2 < cols; s2 += 9) {
-        if (sm[s2] < 2) continue;
-        var glint = Math.sin(t * 0.004 + s2 * 2.3 + ci * 1.7);
-        if (glint < 0.55) continue;
-        ctx.globalAlpha = (glint - 0.55) * 1.4;
-        ctx.beginPath();
-        ctx.arc(rec.x + s2 * COL_W + COL_W / 2, baseY - sm[s2] * 0.75 + 1, 1.6, 0, Math.PI * 2);
+        ctx.ellipse(rec.x + s.dx, rec.y + SURFACE_INSET + s.layer * 3 + (s.jy || 0), s.r * 2.0, s.r * 0.95, s.rot || 0, 0, Math.PI * 2);
         ctx.fill();
       }
     }
@@ -284,13 +203,14 @@
             var rec = cards[ci];
             var dxr = f.x - rec.x;
             if (dxr < 0 || dxr > rec.w) continue;
-            var pile = pileFor(rec.key);
-            var col = pileCol(pile, dxr);
-            var surfY = rec.y + SURFACE_INSET - pile.hs[col];
-            if (f.y >= surfY && prevY < surfY + 4) {
+            if (f.y >= rec.y + 3 && f.y <= rec.y + 30) {
+              var pile = pileFor(rec.key);
               var onCard = pointer.x >= rec.x && pointer.x <= rec.x + rec.w && pointer.y >= rec.y && pointer.y <= rec.y + rec.h;
-              if (!onCard) {
-                addToPile(pile, col, 0.9 + f.depth * 1.4);
+              if (!onCard && pile.length < 110) {
+                var colCount = 0;
+                for (var si = 0; si < pile.length; si++) if (Math.abs(pile[si].dx - dxr) < 7) colCount++;
+                var layer = colCount >= 4 ? 2 + Math.floor(Math.random() * 2) : colCount; // не выше заголовка карточки
+                pile.push({ dx: dxr, layer: layer, jy: Math.random() * 2 - 1, rot: (Math.random() - 0.5) * 0.7, r: Math.min(f.r, 2.3) });
                 landed = true;
               }
               break;
@@ -303,7 +223,7 @@
         drawFlake(f);
       }
       while (flakes.length < targetCount && flakes.length < MAX_FLAKES) flakes.push(spawn(true));
-      drawPiles(t);
+      drawSettled();
     }
     requestAnimationFrame(tick);
   }
