@@ -142,20 +142,9 @@
   }
 
   function drawSettled() {
-    ctx.fillStyle = "#ffffff";
-    for (var ci = 0; ci < cards.length; ci++) {
-      var rec = cards[ci];
-      var pile = piles.get(rec.key);
-      if (!pile || !pile.length) continue;
-      ctx.globalAlpha = 0.92;
-      for (var si = 0; si < pile.length; si++) {
-        var s = pile[si];
-        ctx.beginPath();
-        ctx.ellipse(rec.x + s.dx, rec.y + SURFACE_INSET + s.layer * 3 + (s.jy || 0), s.r * 2.0, s.r * 0.95, s.rot || 0, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    }
-    ctx.globalAlpha = 1;
+    // Шапки на карточках отключены по просьбе владельца: снег только падает,
+    // на кромках карточек ничего не скапливается. Функция оставлена пустой,
+    // чтобы игровой цикл не менялся.
   }
 
   function tick(t) {
@@ -198,7 +187,7 @@
         f.y += f.vy * dt;
         f.rot += f.rotSpeed * dt;
         var landed = false;
-        if (f.vy > -1 && !wasScrolling) {
+        if (false && f.vy > -1 && !wasScrolling) { // посадка на карточки отключена: снег только падает
           for (var ci = 0; ci < cards.length; ci++) {
             var rec = cards[ci];
             var dxr = f.x - rec.x;
